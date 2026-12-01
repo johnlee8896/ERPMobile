@@ -11,6 +11,7 @@ import android.widget.Toast;
 
 import com.chinashb.www.mobileerp.APP;
 import com.chinashb.www.mobileerp.R;
+import com.chinashb.www.mobileerp.funs.CommonUtil;
 
 /***
  * @date 创建时间 2019/6/18 3:43 PM
@@ -50,6 +51,28 @@ public class ToastUtil {
         Integer iconRes = null;
         iconRes = R.mipmap.warning;
         buildToast(text, Toast.LENGTH_SHORT, iconRes).show();
+    }
+
+    public static void showFailureShort(CharSequence text) {
+        showResultToast(text, false, Toast.LENGTH_SHORT);
+    }
+
+    public static void showFailureLong(CharSequence text) {
+        showResultToast(text, false, Toast.LENGTH_LONG);
+    }
+
+    public static void showSuccessShort(CharSequence text) {
+        showResultToast(text, true, Toast.LENGTH_SHORT);
+    }
+
+    private static void showResultToast(CharSequence text, boolean success, int duration) {
+        String source = text == null ? "" : text.toString();
+        String message = source.trim().isEmpty() ? (success ? "操作成功" : "操作失败") : source;
+        if (!success && isFailureMessage(source)) {
+            FailureCaptureUtil.captureIfPossible();
+        }
+        buildToast(AutoI18nUtil.translate(APP.get(), message), duration,
+                CommonUtil.getOperationResultIcon(success)).show();
     }
 
     public static void showToastLong(CharSequence text) {

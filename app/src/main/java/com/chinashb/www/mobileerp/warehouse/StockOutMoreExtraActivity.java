@@ -192,7 +192,7 @@ public class StockOutMoreExtraActivity extends BaseActivity {
             return;
         }
         if (TextUtils.isEmpty(remarkTextView.getText().toString())) {
-            ToastUtil.showToastShort("请为本操作添加备注");
+            ToastUtil.showFailureShort("请为本操作添加备注");
             return;
         }
 
@@ -202,7 +202,7 @@ public class StockOutMoreExtraActivity extends BaseActivity {
 
         if (UserSingleton.get().getHRID() <= 0 || TextUtils.isEmpty(UserSingleton.get().getHRName())) {
             CommAlertDialog.DialogBuilder builder = new CommAlertDialog.DialogBuilder(StockOutMoreExtraActivity.this)
-                    .setTitle("").setMessage("您当前程序账号有误，需重新登录！")
+                    .setTitle("").setMessage("您当前程序账号有误，需重新登录！").setOperationResult(false)
                     .setLeftText("确定");
             builder.setOnViewClickListener(new OnDialogViewClickListener() {
                 @Override
@@ -220,7 +220,7 @@ public class StockOutMoreExtraActivity extends BaseActivity {
         }
 
         if (TextUtils.isEmpty(remark)) {
-            ToastUtil.showToastShort("额外领料，请选择备注！");
+            ToastUtil.showFailureShort("额外领料，请选择备注！");
             return;
         }
 
@@ -235,12 +235,12 @@ public class StockOutMoreExtraActivity extends BaseActivity {
             return;
         }
         if (newissuelist == null || newissuelist.size() <= 0) {
-            ToastUtil.showToastShort("未有待投料数据！");
+            ToastUtil.showFailureShort("未有待投料数据！");
             return;
         }
 
         if (TextUtils.isEmpty(remark)) {
-            ToastUtil.showToastShort("额外领料，请选择备注！");
+            ToastUtil.showFailureShort("额外领料，请选择备注！");
             return;
         }
         isExecutingBackup = true;
@@ -365,7 +365,7 @@ public class StockOutMoreExtraActivity extends BaseActivity {
             Long MW_ID = themw.getMPIWC_ID();
             BoxItemEntity bi = WebServiceUtil.op_Check_Commit_MW_Issue_Extra_Item_Barcode(MW_ID, scanstring);
             scanresult = bi;
-            if (bi.getResult() ) {
+            if (bi != null && bi.getResult()) {
                 if (!is_box_existed(bi)) {
                     if (bi.getQty() < 0){
                         scanNormal = false;
@@ -415,16 +415,13 @@ public class StockOutMoreExtraActivity extends BaseActivity {
         @Override
         protected void onPostExecute(Void result) {
 
-            if (scanresult != null) {
-                if (!scanresult.getResult() ) {
-                    Toast.makeText(StockOutMoreExtraActivity.this, scanresult.getErrorInfo(), Toast.LENGTH_LONG).show();
+            if (!scanNormal) {
+                ToastUtil.showFailureLong("数量为负数，物料码有误，请重新扫描！");
+            } else {
+                if (scanresult == null || !scanresult.getResult()) {
+                    ToastUtil.showFailureLong(scanresult == null ? "接口无返回结果" : scanresult.getErrorInfo());
                 }
-            }
-
-            if (scanNormal){
-                 refreshIssueMoreExtraList();
-            }else{
-                ToastUtil.showToastLong("数量为负数，物料码有误，请重新扫描！");
+                refreshIssueMoreExtraList();
             }
             inputEditText.setText("");
             inputEditText.setHint("请继续扫描");
@@ -452,7 +449,7 @@ public class StockOutMoreExtraActivity extends BaseActivity {
 
                 ws_result = WebServiceUtil.op_Commit_MW_Issue_Extra_Item(themw.getMPIWC_ID(), bi, remark, outDate, scanCodeList.size() == newissuesize ? scanCodeList.get(0):"");
 
-                if (ws_result.getResult() ) {
+                if (ws_result != null && ws_result.getResult()) {
                     successList.add(bi);
                 } else {
                     return null;
@@ -472,9 +469,7 @@ public class StockOutMoreExtraActivity extends BaseActivity {
             refreshIssueMoreExtraList();
             remarkTextView.setText("");
             remark = "";
-            if (ws_result != null) {
-                CommonUtil.ShowWsResultToast(StockOutMoreExtraActivity.this, ws_result, "成功出库", Toast.LENGTH_SHORT);
-            }
+            CommonUtil.ShowWsResultToast(StockOutMoreExtraActivity.this, ws_result, "成功出库", Toast.LENGTH_SHORT);
             scanCodeList.clear();
             isExecutingOut = false;
         }
@@ -500,7 +495,7 @@ public class StockOutMoreExtraActivity extends BaseActivity {
                 ws_result = WebServiceUtil.op_Commit_MW_Issue_Item_To_Backup_EXtra(
                         themw.getMPIWC_ID(), bi, outDate,
                         scanCodeList.size() == size ? scanCodeList.get(count) : "",remark);
-                if (ws_result.getResult()) {
+                if (ws_result != null && ws_result.getResult()) {
                     successList.add(bi);
                 } else {
                     return null;
@@ -516,9 +511,7 @@ public class StockOutMoreExtraActivity extends BaseActivity {
                 newissuelist.removeAll(successList);
             }
             refreshIssueMoreExtraList();
-            if (ws_result != null) {
-                CommonUtil.ShowWsResultToast(StockOutMoreExtraActivity.this, ws_result, "成功备料", Toast.LENGTH_SHORT);
-            }
+            CommonUtil.ShowWsResultToast(StockOutMoreExtraActivity.this, ws_result, "成功备料", Toast.LENGTH_SHORT);
             scanCodeList.clear();
             remark = "";
             isExecutingBackup = false;

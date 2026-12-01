@@ -23,7 +23,6 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.RelativeLayout;
 import android.widget.Switch;
-import android.widget.Toast;
 
 import com.chinashb.www.mobileerp.BaseActivity;
 import com.chinashb.www.mobileerp.R;
@@ -119,7 +118,7 @@ public class StockInActivity extends BaseActivity implements View.OnClickListene
         public void handleMessage(Message msg) {
             super.handleMessage(msg);
             if (msg.what == 0) {
-                ToastUtil.showToastLong("您当前公司与来料入库公司不符合，请确认来料是否入到该公司！");
+                ToastUtil.showFailureLong("您当前公司与来料入库公司不符合，请确认来料是否入到该公司！");
             } else if (msg.what == 1) {
 //                ToastUtil.showToastLong("建议仓库存放:" + boxItemEntity.getIstName());
                 Bundle bundle = msg.getData();
@@ -158,7 +157,7 @@ public class StockInActivity extends BaseActivity implements View.OnClickListene
         mRecyclerView.setAdapter(boxItemAdapter);
         setViewsListener();
         if (UserSingleton.get().getUserInfo().getCompany_ID() == 29){
-            ToastUtil.showToastShort("您当前车间是零部件公司，请用零部件公司入库界面！");
+            ToastUtil.showFailureShort("您当前车间是零部件公司，请用零部件公司入库界面！");
             finish();
             return;
         }
@@ -213,9 +212,9 @@ protected void onTextChangedSafe(CharSequence text) {
             public void onClick(View v) {
                 boolean isChecked = stockSwitch.isChecked();
                 if (isChecked) {
-                    ToastUtil.showToastShort("您已打开建议仓库！");
+                    ToastUtil.showSuccessShort("您已打开建议仓库！");
                 } else {
-                    ToastUtil.showToastShort("您已关闭建议仓库！");
+                    ToastUtil.showSuccessShort("您已关闭建议仓库！");
                 }
                 isOpenSuggestStock = isChecked;
             }
@@ -316,11 +315,11 @@ protected void onTextChangedSafe(CharSequence text) {
                     new IntentIntegrator(StockInActivity.this).setCaptureActivity(CustomScannerActivity.class).initiateScan();
                     inputEditText.setText("");
                 } else {
-                    ToastUtil.showToastShort("请选择条目！");
+                    ToastUtil.showFailureShort("请选择条目！");
                 }
 
             } else {
-                ToastUtil.showToastShort("没有物品条码或仓库位置码没有成功，请重新扫描！");
+                ToastUtil.showFailureShort("没有物品条码或仓库位置码没有成功，请重新扫描！");
             }
         } else if (view == warehouseInButton) {
             handleIntoWareHouse();
@@ -389,7 +388,7 @@ protected void onTextChangedSafe(CharSequence text) {
                 if (boxItemEntityList.get(i).getSelect()) {
                     if (boxItemEntityList.get(i).getIst_ID() == 0) {
 //                            CommonUtil.ShowToast(StockInActivity.this, "还没有扫描库位", R.mipmap.warning, Toast.LENGTH_SHORT);
-                        ToastUtil.showToastLong("还没有扫描库位");
+                        ToastUtil.showFailureLong("还没有扫描库位");
                         return;
                     }
                     selectedcount++;
@@ -404,7 +403,7 @@ protected void onTextChangedSafe(CharSequence text) {
                     task.execute();
                 }else{
                     CommAlertDialog.DialogBuilder builder = new CommAlertDialog.DialogBuilder(StockInActivity.this)
-                            .setTitle("").setMessage("您当前程序账号有误，需重新登录！")
+                            .setTitle("").setMessage("您当前程序账号有误，需重新登录！").setOperationResult(false)
                             .setLeftText("确定");
 
 
@@ -429,7 +428,7 @@ protected void onTextChangedSafe(CharSequence text) {
 
         } else {
             //// TODO: 2019/7/10  这里应控件按钮的可用性
-            ToastUtil.showToastShort("没有物品条码或仓库位置码没有成功，请重新扫描！");
+            ToastUtil.showFailureShort("没有物品条码或仓库位置码没有成功，请重新扫描！");
         }
     }
 
@@ -655,6 +654,8 @@ protected void onTextChangedSafe(CharSequence text) {
                     trackScanCode(scanBoxItemEntity, requestScanContent);
                     refreshBoxItemList();
                 }
+            } else {
+                ToastUtil.showFailureLong("接口无返回结果");
             }
 
             inputEditText.setText("");
@@ -762,8 +763,9 @@ protected void onTextChangedSafe(CharSequence text) {
                 refreshBoxItemList();
                 //todo 直接执行入库登帐
                 handleIntoWareHouse();
-            } else if (scanIstPlaceEntity != null) {
-                ToastUtil.showToastLong(scanIstPlaceEntity.getErrorInfo());
+            } else {
+                ToastUtil.showFailureLong(scanIstPlaceEntity == null
+                        ? "接口无返回结果" : scanIstPlaceEntity.getErrorInfo());
             }
             isProcessingIstScan = false;
 
@@ -799,7 +801,7 @@ protected void onTextChangedSafe(CharSequence text) {
 //                ws_result = WebServiceUtil.op_Commit_DS_Item_Income_To_Warehouse(boxItemEntity,sql);
                 ws_result = WebServiceUtil.op_Commit_DS_Item_Income_To_Warehouse(boxItemEntity,
                         committedScanCodeList.size() == selectedCount ? committedScanCodeList.get(0) : "");
-                if (ws_result.getResult()) {
+                if (ws_result != null && ws_result.getResult()) {
                     successList.add(boxItemEntity);
                 } else {
                     break;
@@ -831,9 +833,7 @@ protected void onTextChangedSafe(CharSequence text) {
                 boxItemEntityList.removeAll(successList);
             }
 
-            if (ws_result != null) {
-                CommonUtil.ShowWsResultToast(StockInActivity.this, ws_result, "入库完成");
-            }
+            CommonUtil.ShowWsResultToast(StockInActivity.this, ws_result, "入库完成");
             warehouseInButton.setEnabled(true);
             isExecutingWarehouseIn = false;
 

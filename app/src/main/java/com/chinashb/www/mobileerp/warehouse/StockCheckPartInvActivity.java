@@ -302,7 +302,7 @@ public class StockCheckPartInvActivity extends BaseActivity {
             @Override
             public void onClick(View v) {
                 if (SelectCI == null) {
-                    Toast.makeText(StockCheckPartInvActivity.this, "请先选择盘点表", Toast.LENGTH_LONG).show();
+                    ToastUtil.showFailureLong("请先选择盘点表");
                     inputEditText.setText("");
                     return;
                 }
@@ -319,7 +319,7 @@ public class StockCheckPartInvActivity extends BaseActivity {
             public void onClick(View v) {
                 if (thePlace == null) {
 //                    Toast.makeText(StockCheckPartInvActivity.this, "请先扫描托盘所在的仓库单元位置条码", Toast.LENGTH_LONG).show();
-                    ToastUtil.showToastLong("请先扫描托盘所在的仓库单元位置条码");
+                    ToastUtil.showFailureLong("请先扫描托盘所在的仓库单元位置条码");
                     inputEditText.setText("");
                     return;
                 }
@@ -336,7 +336,7 @@ public class StockCheckPartInvActivity extends BaseActivity {
             @Override
             public void onClick(View v) {
                 if (SelectCI == null) {
-                    Toast.makeText(StockCheckPartInvActivity.this, "请先选择盘点表", Toast.LENGTH_LONG).show();
+                    ToastUtil.showFailureLong("请先选择盘点表");
                     return;
                 }
 //                if (!fromZaiZhiPin) {
@@ -360,7 +360,7 @@ public class StockCheckPartInvActivity extends BaseActivity {
                 String qty = realQtyTextView.getText().toString();
 
                 if (qty.equals("")) {
-                    ToastUtil.showToastShort("数量为空!");
+                    ToastUtil.showFailureShort("数量为空!");
                     return;
                 }
 
@@ -393,7 +393,7 @@ public class StockCheckPartInvActivity extends BaseActivity {
             @Override
             public void onClick(View v) {
                 if (boxItemEntity == null && panDianItemBean == null){
-                    ToastUtil.showToastShort("未选择物料，请扫描物料或搜索！");
+                    ToastUtil.showFailureShort("未选择物料，请扫描物料或搜索！");
                     return;
                 }
                 Integer n = 1;
@@ -429,7 +429,7 @@ protected void onTextChangedSafe(CharSequence text) {
                     return;
                 }
                 if (!inventoryFileSelect) {
-                    ToastUtil.showToastShort("请先选择盘点表！");
+                    ToastUtil.showFailureShort("请先选择盘点表！");
                     inputEditText.setText("");
                     return;
                 }
@@ -494,18 +494,18 @@ protected void onTextChangedSafe(CharSequence text) {
         searchButton.setOnClickListener(v -> {
 
             if (!StringUtils.isStringValid(searchEditText.getText().toString())) {
-                ToastUtil.showToastShort("您的搜索内容为为空！");
+                ToastUtil.showFailureShort("您的搜索内容为为空！");
                 return;
             }
             if (!inventoryFileSelect) {
-                ToastUtil.showToastShort("请先选择盘点表！");
+                ToastUtil.showFailureShort("请先选择盘点表！");
                 return;
             }
 
             if (!fromZaiZhiPin) {
                 if (thePlace == null) {
                     //                    Toast.makeText(StockCheckPartInvActivity.this, "请先扫描托盘所在的仓库单元位置条码", Toast.LENGTH_LONG).show();
-                    ToastUtil.showToastLong("请先扫描托盘所在的仓库单元位置条码");
+                    ToastUtil.showFailureLong("请先扫描托盘所在的仓库单元位置条码");
                     return;
                 }
             }
@@ -709,7 +709,7 @@ protected void onTextChangedSafe(CharSequence text) {
         if (result.contains("/")) {
             System.out.println("result = " + result);
             if (!inventoryFileSelect) {
-                ToastUtil.showToastShort("请先选择盘点表！");
+                ToastUtil.showFailureShort("请先选择盘点表！");
                 inputEditText.setText("");
                 return;
             }
@@ -721,7 +721,7 @@ protected void onTextChangedSafe(CharSequence text) {
                     if (qrTitle.equals("VE") || qrTitle.equals("VF") || qrTitle.equals("VG") || qrTitle.equals("V9") || qrTitle.equals("VA") || qrTitle.equals("VB") || qrTitle.equals("VC")) {
                         //物品条码
                         if (!istHasSelect) {
-                            ToastUtil.showToastShort("请先扫描库位码！");
+                            ToastUtil.showFailureShort("请先扫描库位码！");
                             inputEditText.setText("");
                             return;
                         }
@@ -858,7 +858,7 @@ protected void onTextChangedSafe(CharSequence text) {
             tvItemCode.setText(scanstring);
             if (boxItemEntity != null) {
                 if (!boxItemEntity.getResult()) {
-                    Toast.makeText(StockCheckPartInvActivity.this, boxItemEntity.getErrorInfo(), Toast.LENGTH_LONG).show();
+                    ToastUtil.showFailureLong(boxItemEntity.getErrorInfo());
                     inputEditText.setText("");
                 } else {
                     BoxItemEntity bi = boxItemEntity;
@@ -953,7 +953,7 @@ protected void onTextChangedSafe(CharSequence text) {
             tvItemCode.setText(scanstring);
             if (boxItemEntity != null) {
                 if (!boxItemEntity.getResult()) {
-                    Toast.makeText(StockCheckPartInvActivity.this, boxItemEntity.getErrorInfo(), Toast.LENGTH_LONG).show();
+                    ToastUtil.showFailureLong(boxItemEntity.getErrorInfo());
                     inputEditText.setText("");
                 } else {
                     BoxItemEntity bi = boxItemEntity;
@@ -1043,7 +1043,7 @@ protected void onTextChangedSafe(CharSequence text) {
                 istHasSelect = true;
             } else {
                 if (scanIstPlaceEntity != null) {
-                    Toast.makeText(StockCheckPartInvActivity.this, scanIstPlaceEntity.getErrorInfo(), Toast.LENGTH_LONG).show();
+                    ToastUtil.showFailureLong(scanIstPlaceEntity.getErrorInfo());
                 }
                 inputEditText.setText("");
             }
@@ -1233,7 +1233,7 @@ protected void onTextChangedSafe(CharSequence text) {
 
             } else {
                 String errorInfo = ws_result == null ? "接口无返回结果" : ws_result.getErrorInfo();
-                ToastUtil.showToastLong("提交失败" + errorInfo);
+                ToastUtil.showFailureLong("提交失败" + errorInfo);
 
             }
 

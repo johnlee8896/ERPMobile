@@ -258,7 +258,7 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
                 task.execute();
             }else{
                 CommAlertDialog.DialogBuilder builder = new CommAlertDialog.DialogBuilder(StockOutMoreActivity.this)
-                        .setTitle("").setMessage("您当前程序账号有误，需重新登录！")
+                        .setTitle("").setMessage("您当前程序账号有误，需重新登录！").setOperationResult(false)
                         .setLeftText("确定");
 
 
@@ -470,7 +470,7 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
                 }
 
             }else{
-                ToastUtil.showToastLong("数量为负数，物料码有误，请重新扫描！");
+                ToastUtil.showFailureLong("数量为负数，物料码有误，请重新扫描！");
             }
             inputEditText.setText("");
             inputEditText.setHint("请继续扫描");
@@ -520,7 +520,7 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
 //                ws_result = WebServiceUtil.op_Commit_MW_Issue_Item(mpiWcBean.getMPIWC_ID(), bi,outDate,scanCodeList.size() == size ? scanCodeList.get(0) :"");
                 //// TODO: 6/22/26
                 ws_result = WebServiceUtil.op_Commit_MW_Issue_Item(mpiWcBean.getMPIWC_ID(), bi,outDate,scanCodeList.size() == size ? scanCodeList.get(count) :"");
-                if (ws_result.getResult() ) {
+                if (ws_result != null && ws_result.getResult()) {
                     successList.add(bi);
                 } else {
                     //遇到错误，停止
@@ -548,21 +548,10 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
             pbScan.setVisibility(View.INVISIBLE);
             isExecutingOut = false;
 
-            if (ws_result != null) {
-                if (!ws_result.getResult() ) {
-//                    CommonUtil.ShowToast(StockOutMoreActivity.this, ws_result.getErrorInfo(), R.mipmap.warning, Toast.LENGTH_LONG);
-                    //// TODO: 12/27/24 john 通通改为把错误提示显示出来
-//                    ToastUtil.showToastShort(ws_result.getErrorInfo());
-                    ToastUtil.showWrongToastShort(ws_result.getErrorInfo());
-                } else {
-//                    CommonUtil.ShowToast(StockOutMoreActivity.this, "成功出库", R.mipmap.smiley, Toast.LENGTH_SHORT);
-                    ItemInvQueryAsyncTask task = new ItemInvQueryAsyncTask();
-                    task.execute(currentItemId + "");
-
-
-
-
-                }
+            if (ws_result == null || !ws_result.getResult()) {
+                CommonUtil.ShowWsResultToast(StockOutMoreActivity.this, ws_result, "成功出库", Toast.LENGTH_SHORT);
+            } else {
+                new ItemInvQueryAsyncTask().execute(currentItemId + "");
             }
         }
 
@@ -611,7 +600,7 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
 //                ws_result = WebServiceUtil.op_Commit_MW_Issue_Item_To_Backup(mpiWcBean.getMPIWC_ID(), bi,outDate,scanCodeList.size() == size ? scanCodeList.get(0) :"");
                 //// TODO: 6/22/26 这里修改，为解决有时小标签 ，smli_id，传值正确，但scancode还是传上一个的问题
                 ws_result = WebServiceUtil.op_Commit_MW_Issue_Item_To_Backup(mpiWcBean.getMPIWC_ID(), bi,outDate,scanCodeList.size() == size ? scanCodeList.get(count) :"");
-                if (ws_result.getResult() ) {
+                if (ws_result != null && ws_result.getResult()) {
                     successList.add(bi);
                 } else {
                     //遇到错误，停止
@@ -639,23 +628,7 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
             scanCodeList.clear();
             pbScan.setVisibility(View.INVISIBLE);
 
-            if (ws_result != null) {
-                if (!ws_result.getResult() ) {
-//                    CommonUtil.ShowToast(StockOutMoreActivity.this, ws_result.getErrorInfo(), R.mipmap.warning, Toast.LENGTH_LONG);
-                    //// TODO: 12/27/24 john 通通改为把错误提示显示出来
-                    ToastUtil.showToastShort(ws_result.getErrorInfo());
-                } else {
-//                    CommonUtil.ShowToast(StockOutMoreActivity.this, "成功出库", R.mipmap.smiley, Toast.LENGTH_SHORT);
-//                    ItemInvQueryAsyncTask task = new ItemInvQueryAsyncTask();
-//                    task.execute(currentItemId + "");
-
-//                    投料备料的不需要再报库存，以及提示出库成功
-                    ToastUtil.showToastShort("备料成功");
-
-
-
-                }
-            }
+            CommonUtil.ShowWsResultToast(StockOutMoreActivity.this, ws_result, "备料成功", Toast.LENGTH_SHORT);
         }
 
         @Override
@@ -691,7 +664,7 @@ private List<PartsEntity> partsEntityList;
             //tv.setText(fahren + "∞ F");b
             if (partsEntityList == null || partsEntityList.size() == 0) {
 //                dataLayout.setVisibility(View.GONE);
-                ToastUtil.showToastShort("未找到当前物料的库存!");
+                ToastUtil.showSuccessShort("出库成功，未找到当前物料的库存");
             }else{
                 double totalInv = 0;
                for (PartsEntity entity : partsEntityList){
@@ -699,6 +672,7 @@ private List<PartsEntity> partsEntityList;
                }
                 CommAlertDialog.DialogBuilder builder = new CommAlertDialog.DialogBuilder(StockOutMoreActivity.this)
                         .setTitle("提示").setMessage(String.format("出库成功，该物料当前库存为%s！",totalInv + ""))
+                        .setOperationResult(true)
                         .setLeftText("确定");
 
 

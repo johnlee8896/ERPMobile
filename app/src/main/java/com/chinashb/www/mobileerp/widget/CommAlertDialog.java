@@ -4,6 +4,7 @@ import android.app.Dialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.Resources;
+import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.support.annotation.ColorRes;
@@ -18,6 +19,7 @@ import android.widget.EditText;
 import android.widget.TextView;
 
 import com.chinashb.www.mobileerp.R;
+import com.chinashb.www.mobileerp.funs.CommonUtil;
 import com.chinashb.www.mobileerp.utils.AutoI18nUtil;
 
 /***
@@ -109,6 +111,13 @@ public class CommAlertDialog extends Dialog implements View.OnClickListener {
             }
 
             initText(messageTextView, builder.message);
+            if (builder.resultIcon != 0) {
+                Drawable icon = getContext().getResources().getDrawable(builder.resultIcon);
+                int size = dp2px(32);
+                icon.setBounds(0, 0, size, size);
+                messageTextView.setCompoundDrawables(null, icon, null, null);
+                messageTextView.setCompoundDrawablePadding(dp2px(8));
+            }
 
             if (builder.hintText != null) {
                 messageEditText.setHint(builder.hintText);
@@ -229,6 +238,7 @@ public class CommAlertDialog extends Dialog implements View.OnClickListener {
 
         private CharSequence title;
         private CharSequence message;
+        private int resultIcon;
         private CharSequence leftText;
         private CharSequence middleText;
         private CharSequence rightText;
@@ -427,6 +437,16 @@ public class CommAlertDialog extends Dialog implements View.OnClickListener {
 
         public DialogBuilder setMessage(CharSequence message) {
             this.message = AutoI18nUtil.translate(context, message);
+            return this;
+        }
+
+        public DialogBuilder setOperationResult(boolean success) {
+            this.resultIcon = CommonUtil.getOperationResultIcon(success);
+            return this;
+        }
+
+        public DialogBuilder setFormattedMessage(CharSequence message) {
+            this.message = message;
             return this;
         }
 

@@ -5,12 +5,16 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.drawable.Drawable;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
 import android.net.Uri;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.provider.MediaStore;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ImageSpan;
 import android.util.Log;
 import android.view.Gravity;
 import android.widget.ImageView;
@@ -129,25 +133,14 @@ public class CommonUtil {
     }
 
     public static void ShowToast(Context context, String Message, Integer image) {
-        Toast toast = Toast.makeText(context, AutoI18nUtil.translate(context, Message), Toast.LENGTH_LONG);
-        toast.setGravity(Gravity.CENTER, 0, 0);
-        //创建图片视图对象
-        ImageView imageView = new ImageView(context);
-        //设置图片
-        imageView.setImageResource(image);
-        //获得toast的布局 8
-        LinearLayout toastView = (LinearLayout) toast.getView();
-        //设置此布局为横向的 10
-        toastView.setOrientation(LinearLayout.HORIZONTAL);
-        //将ImageView在加入到此布局中的第一个位置
-        toastView.addView(imageView, 0);
-        if (image != null && image == R.mipmap.warning) {
-            FailureCaptureUtil.captureIfPossible();
-        }
-        toast.show();
+        ShowToast(context, Message, image, Toast.LENGTH_LONG);
     }
 
     public static void ShowToast(Context context, String Message, Integer image, Integer length) {
+        if (image != null && image == R.mipmap.warning
+                && (Message == null || Message.trim().isEmpty())) {
+            Message = "操作失败";
+        }
         Toast toast = Toast.makeText(context, AutoI18nUtil.translate(context, Message), length);
         toast.setGravity(Gravity.CENTER, 0, 0);
         //创建图片视图对象
@@ -172,18 +165,42 @@ public class CommonUtil {
 
     public static void ShowWsResultToast(Context context, WsResult wsResult, String successMessage, int length) {
         if (wsResult == null) {
-            ShowToast(context, "接口无返回结果", R.mipmap.warning, length);
+            ShowOperationResult(context, "接口无返回结果", false, length);
             return;
         }
         if (!wsResult.getResult()) {
-            ShowToast(context, wsResult.getErrorInfo(), R.mipmap.warning, length);
+            ShowOperationResult(context, wsResult.getErrorInfo(), false, length);
             return;
         }
         String displayMessage = successMessage;
         if (displayMessage == null || displayMessage.trim().isEmpty()) {
             displayMessage = wsResult.getErrorInfo();
         }
-        ShowToast(context, displayMessage, R.mipmap.smiley, length);
+        ShowOperationResult(context, displayMessage, true, length);
+    }
+
+    public static int getOperationResultIcon(boolean success) {
+        return success ? R.mipmap.smiley : R.mipmap.warning;
+    }
+
+    public static void appendOperationResult(Context context, SpannableStringBuilder message,
+                                             CharSequence text, boolean success) {
+        Drawable icon = context.getResources().getDrawable(getOperationResultIcon(success));
+        int size = Math.round(24 * context.getResources().getDisplayMetrics().density);
+        icon.setBounds(0, 0, size, size);
+        int start = message.length();
+        message.append("  ");
+        message.setSpan(new ImageSpan(icon, ImageSpan.ALIGN_BOTTOM), start, start + 1,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        message.append(AutoI18nUtil.translate(context, text));
+    }
+
+    public static void ShowOperationResult(Context context, CharSequence message, boolean success, int length) {
+        String text = message == null ? "" : message.toString();
+        if (text.trim().isEmpty()) {
+            text = success ? "操作成功" : "操作失败";
+        }
+        ShowToast(context, text, getOperationResultIcon(success), length);
     }
 
 

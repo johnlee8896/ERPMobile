@@ -220,14 +220,14 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         if (acType != 2 || warehouseId > 0) {
             return true;
         }
-        ToastUtil.showToastShort("请先选择成品仓");
+        ToastUtil.showFailureShort("请先选择成品仓");
         queryProductWarehouses();
         return false;
     }
 
     private void showProductWarehouseDialog(List<ProductWarehouseOptionBean> options) {
         if (options == null || options.isEmpty()) {
-            ToastUtil.showToastShort("没有可用成品仓，请核对账本或权限");
+            ToastUtil.showFailureShort("没有可用成品仓，请核对账本或权限");
             return;
         }
 
@@ -263,7 +263,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             for (Long warehouseIdValue : ambiguousWarehouseIds) {
                 message.append("\n仓库ID ").append(warehouseIdValue);
             }
-            ToastUtil.showToastLong(message.toString());
+            ToastUtil.showFailureLong(message.toString());
         }
 
         final List<ProductWarehouseOptionBean> selectableOptions = new ArrayList<>();
@@ -273,7 +273,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             }
         }
         if (selectableOptions.isEmpty()) {
-            ToastUtil.showToastShort("没有可用的无歧义成品仓");
+            ToastUtil.showFailureShort("没有可用的无歧义成品仓");
             return;
         }
         if (selectableOptions.size() == 1) {
@@ -454,11 +454,11 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
 
         btnScanIst.setOnClickListener(v -> {
             if (ciId <= 0) {
-                ToastUtil.showToastShort("请先选择作业和盘点表");
+                ToastUtil.showFailureShort("请先选择作业和盘点表");
                 return;
             }
             if (countCategory == 1 && (labelCiId <= 0 || taskNo <= 0)) {
-                ToastUtil.showToastShort("大盘盘点请先扫描任务码");
+                ToastUtil.showFailureShort("大盘盘点请先扫描任务码");
                 scanFor = "Task";
                 initiateScan();
                 return;
@@ -469,13 +469,13 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
 
         btnScanItem.setOnClickListener(v -> {
             if (countCategory == 1 && (labelCiId <= 0 || taskNo <= 0)) {
-                ToastUtil.showToastShort("大盘盘点请先扫描任务码");
+                ToastUtil.showFailureShort("大盘盘点请先扫描任务码");
                 scanFor = "Task";
                 initiateScan();
                 return;
             }
             if (!canInput || istId <= 0) {
-                ToastUtil.showToastShort("请先扫描库位并确认可录入");
+                ToastUtil.showFailureShort("请先扫描库位并确认可录入");
                 return;
             }
             scanFor = "Item";
@@ -488,7 +488,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         searchButton.setOnClickListener(v -> {
             String keyword = searchEditText.getText().toString().trim();
             if (TextUtils.isEmpty(keyword)) {
-                ToastUtil.showToastShort("请输入Item_ID、PS_ID或物料名称");
+                ToastUtil.showFailureShort("请输入Item_ID、PS_ID或物料名称");
                 return;
             }
             new QueryProductStockAsyncTask().execute(keyword);
@@ -566,7 +566,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         row2.setGravity(android.view.Gravity.CENTER);
         advancedScanTaskButton = createSmallButton("扫任务码", v -> {
             if (ciId <= 0) {
-                ToastUtil.showToastShort("请先选择盘点表");
+                ToastUtil.showFailureShort("请先选择盘点表");
                 return;
             }
             scanFor = "Task";
@@ -671,7 +671,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 && ("Location".equals(scanFor) || "Item".equals(scanFor))) {
             isProcessingScan = false;
             inputEditText.setText("");
-            ToastUtil.showToastShort("大盘盘点请先扫描任务码");
+            ToastUtil.showFailureShort("大盘盘点请先扫描任务码");
             return;
         }
         if (!checkScanOrder(text, scanFor)) {
@@ -690,7 +690,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         } else {
             isProcessingScan = false;
             if (countCategory == 1 && TextUtils.isEmpty(scanFor)) {
-                ToastUtil.showToastShort("请先提交当前物料");
+                ToastUtil.showFailureShort("请先提交当前物料");
             }
         }
     }
@@ -698,14 +698,14 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     private boolean checkScanOrder(String text, String scanFor) {
         if (TextUtils.isEmpty(scanFor)) {
             if (countCategory == 1) {
-                ToastUtil.showToastShort("请先提交当前物料");
+                ToastUtil.showFailureShort("请先提交当前物料");
             }
             return false;
         }
         String actualKind = detectScanKind(text);
         if (TextUtils.isEmpty(actualKind)) {
             if (countCategory == 1) {
-                ToastUtil.showToastShort("未识别条码类型，请按任务码、库位、物料顺序扫描");
+                ToastUtil.showFailureShort("未识别条码类型，请按任务码、库位、物料顺序扫描");
                 return false;
             }
             return true;
@@ -719,7 +719,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             } else {
                 expectedAction = "先扫描物料";
             }
-            ToastUtil.showToastShort("顺序错误，当前应" + expectedAction);
+            ToastUtil.showFailureShort("顺序错误，当前应" + expectedAction);
             return false;
         }
         return true;
@@ -839,7 +839,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 .setPositiveButton("查询", (dialog, which) -> {
                     String keyword = input.getText().toString().trim();
                     if (keyword.isEmpty()) {
-                        ToastUtil.showToastShort("请输入查询内容");
+                        ToastUtil.showFailureShort("请输入查询内容");
                         return;
                     }
                     new ItemSearchAsyncTask().execute(keyword, 0);
@@ -865,7 +865,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
 
     private void showCreateJobDialog() {
         // codex by john 2026-11-25 - 新建作业改为 PC 端操作，手机端仅选择。
-        ToastUtil.showToastShort("手机端暂不支持新建盘点作业，请在PC端创建后选择");
+        ToastUtil.showFailureShort("手机端暂不支持新建盘点作业，请在PC端创建后选择");
         return;
         /*
         final EditText nameEdit = new EditText(this);
@@ -897,11 +897,11 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
 
     private void showCreateSheetDialog() {
         // codex by john 2026-11-25 - 新建盘点表改为 PC 端操作，手机端仅选择。
-        ToastUtil.showToastShort("手机端暂不支持新建盘点表，请在PC端创建后选择");
+        ToastUtil.showFailureShort("手机端暂不支持新建盘点表，请在PC端创建后选择");
         return;
         /*
         if (countSessionId <= 0) {
-            ToastUtil.showToastShort("请先选择盘点作业");
+            ToastUtil.showFailureShort("请先选择盘点作业");
             return;
         }
         final EditText nameEdit = new EditText(this);
@@ -923,11 +923,11 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     String name = nameEdit.getText().toString().trim();
                     String area = areaEdit.getText().toString().trim();
                     if (name.isEmpty()) {
-                        ToastUtil.showToastShort("表名不能为空");
+                        ToastUtil.showFailureShort("表名不能为空");
                         return;
                     }
                     if (area.length() < 1 || area.length() > 500) {
-                        ToastUtil.showToastShort("责任区域长度必须为1-500");
+                        ToastUtil.showFailureShort("责任区域长度必须为1-500");
                         return;
                     }
                     try {
@@ -937,7 +937,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                         json.put("WorkAreaDescription", area);
                         new JobActionAsyncTask().execute(json.toString());
                     } catch (Exception e) {
-                        ToastUtil.showToastShort("新建盘点表参数错误");
+                        ToastUtil.showFailureShort("新建盘点表参数错误");
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -947,7 +947,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
 
     private void createJob(String name, String date, int category, String remark) {
         if (TextUtils.isEmpty(name) || TextUtils.isEmpty(date)) {
-            ToastUtil.showToastShort("名称和日期不能为空");
+            ToastUtil.showFailureShort("名称和日期不能为空");
             return;
         }
         try {
@@ -966,17 +966,17 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             json.put("Request_ID", UUID.randomUUID().toString());
             new JobActionAsyncTask().execute(json.toString());
         } catch (Exception e) {
-            ToastUtil.showToastShort("新建作业参数错误");
+            ToastUtil.showFailureShort("新建作业参数错误");
         }
     }
 
     private void showFinalizeLabelsDialog() {
         if (countCategory != 1) {
-            ToastUtil.showToastShort("仅大盘盘点支持结束贴号");
+            ToastUtil.showFailureShort("仅大盘盘点支持结束贴号");
             return;
         }
         if (countSessionId <= 0 || ciId <= 0 || purpose != 0) {
-            ToastUtil.showToastShort("请先选择本人正常盘点表");
+            ToastUtil.showFailureShort("请先选择本人正常盘点表");
             return;
         }
         final EditText input = new EditText(this);
@@ -990,11 +990,11 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     try {
                         no = Integer.parseInt(input.getText().toString());
                     } catch (Exception e) {
-                        ToastUtil.showToastShort("请输入非负整数");
+                        ToastUtil.showFailureShort("请输入非负整数");
                         return;
                     }
                     if (no < 0) {
-                        ToastUtil.showToastShort("结束贴号不能为负数");
+                        ToastUtil.showFailureShort("结束贴号不能为负数");
                         return;
                     }
                     try {
@@ -1003,7 +1003,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                         json.put("No", no);
                         new JobActionAsyncTask().execute(json.toString());
                     } catch (Exception e) {
-                        ToastUtil.showToastShort("结束贴号参数错误");
+                        ToastUtil.showFailureShort("结束贴号参数错误");
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -1012,7 +1012,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
 
     private void showCloseJobDialog() {
         if (countSessionId <= 0) {
-            ToastUtil.showToastShort("请先选择作业");
+            ToastUtil.showFailureShort("请先选择作业");
             return;
         }
         final EditText input = new EditText(this);
@@ -1023,7 +1023,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 .setView(input)
                 .setPositiveButton("确认结束", (dialog, which) -> {
                     if (TextUtils.isEmpty(input.getText().toString())) {
-                        ToastUtil.showToastShort("请填写结束原因");
+                        ToastUtil.showFailureShort("请填写结束原因");
                         return;
                     }
                     try {
@@ -1031,7 +1031,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                         json.put("ConfirmIncomplete", true);
                         new JobActionAsyncTask().execute(json.toString());
                     } catch (Exception e) {
-                        ToastUtil.showToastShort("结束作业参数错误");
+                        ToastUtil.showFailureShort("结束作业参数错误");
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -1040,7 +1040,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
 
     private void showReopenDialog() {
         if (countSessionId <= 0 || ciId <= 0) {
-            ToastUtil.showToastShort("请先选择作业和盘点表");
+            ToastUtil.showFailureShort("请先选择作业和盘点表");
             return;
         }
         final EditText input = new EditText(this);
@@ -1051,7 +1051,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 .setView(input)
                 .setPositiveButton("确认", (dialog, which) -> {
                     if (TextUtils.isEmpty(input.getText().toString())) {
-                        ToastUtil.showToastShort("请填写原因");
+                        ToastUtil.showFailureShort("请填写原因");
                         return;
                     }
                     try {
@@ -1068,7 +1068,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                         }
                         new JobActionAsyncTask().execute(json.toString());
                     } catch (Exception e) {
-                        ToastUtil.showToastShort("重新盘点参数错误");
+                        ToastUtil.showFailureShort("重新盘点参数错误");
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -1077,7 +1077,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
 
     private void showResultsViewDialog() {
         if (countSessionId <= 0) {
-            ToastUtil.showToastShort("请先选择作业");
+            ToastUtil.showFailureShort("请先选择作业");
             return;
         }
         new AlertDialog.Builder(this)
@@ -1111,7 +1111,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     .setPositiveButton("关闭", null)
                     .show();
         } catch (Exception e) {
-            ToastUtil.showToastShort("结果数据解析失败");
+            ToastUtil.showFailureShort("结果数据解析失败");
         }
     }
 
@@ -1139,7 +1139,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
 
     private void showRecordActionDialog(final boolean correct) {
         if (currentRecords.isEmpty()) {
-            ToastUtil.showToastShort("当前库位没有可操作记录");
+            ToastUtil.showFailureShort("当前库位没有可操作记录");
             return;
         }
         String[] items = new String[currentRecords.size()];
@@ -1184,7 +1184,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 .setPositiveButton("确认", (dialog, which) -> {
                     String reason = reasonEdit.getText().toString().trim();
                     if (reason.isEmpty()) {
-                        ToastUtil.showToastShort("原因不能为空");
+                        ToastUtil.showFailureShort("原因不能为空");
                         return;
                     }
                     try {
@@ -1203,7 +1203,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                             new RecordWriteAsyncTask("Void").execute(json.toString());
                         }
                     } catch (Exception e) {
-                        ToastUtil.showToastShort("记录操作参数错误");
+                        ToastUtil.showFailureShort("记录操作参数错误");
                     }
                 })
                 .setNegativeButton("取消", null)
@@ -1283,7 +1283,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         if (savedItemScanSet.contains(barcode)) {
             isProcessingScan = false;
             inputEditText.setText("");
-            ToastUtil.showToastShort("该标签已保存，请勿重复盘点");
+            ToastUtil.showFailureShort("该标签已保存，请勿重复盘点");
             return;
         }
         itemScanX = barcode;
@@ -1295,30 +1295,30 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             return;
         }
         if (ciId <= 0 || istId <= 0) {
-            ToastUtil.showToastShort("请先选择作业并扫描库位");
+            ToastUtil.showFailureShort("请先选择作业并扫描库位");
             return;
         }
         if (countCategory == 1 && (labelCiId <= 0 || taskNo <= 0)) {
-            ToastUtil.showToastShort("大盘盘点请先扫描任务码");
+            ToastUtil.showFailureShort("大盘盘点请先扫描任务码");
             return;
         }
         if (!canInput) {
-            ToastUtil.showToastShort("当前库位不可继续录入");
+            ToastUtil.showFailureShort("当前库位不可继续录入");
             return;
         }
         if (itemId <= 0) {
-            ToastUtil.showToastShort("请先扫描物料");
+            ToastUtil.showFailureShort("请先扫描物料");
             return;
         }
         if (savedItemScanSet.contains(itemScanX)) {
-            ToastUtil.showToastShort("该标签已保存，请勿重复保存");
+            ToastUtil.showFailureShort("该标签已保存，请勿重复保存");
             resetLocationItemState();
             return;
         }
         updateRealQty();
         String qty = realQtyTextView.getText().toString();
         if (TextUtils.isEmpty(qty)) {
-            ToastUtil.showToastShort("数量为空");
+            ToastUtil.showFailureShort("数量为空");
             return;
         }
         new SaveAsyncTask().execute(qty);
@@ -1326,7 +1326,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
 
     private void refreshLocationResult() {
         if (ciId <= 0 || istId <= 0) {
-            ToastUtil.showToastShort("请先扫描库位");
+            ToastUtil.showFailureShort("请先扫描库位");
             return;
         }
         new LocationResultAsyncTask().execute();
@@ -1337,11 +1337,11 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             return;
         }
         if (countCategory == 1) {
-            ToastUtil.showToastShort("大盘盘点请在提交物料后自动完成");
+            ToastUtil.showFailureShort("大盘盘点请在提交物料后自动完成");
             return;
         }
         if (ciId <= 0 || istId <= 0) {
-            ToastUtil.showToastShort("请先扫描库位");
+            ToastUtil.showFailureShort("请先扫描库位");
             return;
         }
         boolean empty = savedItemCountInLocation <= 0;
@@ -1412,7 +1412,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
 
     private void showError(WsResult result, String fallback) {
         String msg = result != null && !TextUtils.isEmpty(result.getErrorInfo()) ? result.getErrorInfo() : fallback;
-        ToastUtil.showToastShort(msg);
+        ToastUtil.showFailureShort(msg);
     }
 
     private void resetLocationItemState() {
@@ -1487,7 +1487,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     taskNo = status.optInt("No", taskNo);
                     countSessionId = status.optLong("CountSession_ID", countSessionId);
                     if (!status.optBoolean("Accepted", true)) {
-                        ToastUtil.showToastShort(status.optString("Message", "任务码未被接受"));
+                        ToastUtil.showFailureShort(status.optString("Message", "任务码未被接受"));
                         return;
                     }
                 }
@@ -1496,14 +1496,14 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 confirmTaskCode();
             } catch (Exception e) {
                 inputEditText.setText("");
-                ToastUtil.showToastShort("任务码解析结果失败");
+                ToastUtil.showFailureShort("任务码解析结果失败");
             }
         }
     }
 
     private void confirmTaskCode() {
         if (countSessionId <= 0 || ciId <= 0 || labelCiId <= 0 || taskNo <= 0) {
-            ToastUtil.showToastShort("任务码缺少作业、表或序号");
+            ToastUtil.showFailureShort("任务码缺少作业、表或序号");
             return;
         }
         try {
@@ -1518,7 +1518,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             json.put("Purpose", purpose);
             new ConfirmTaskAsyncTask().execute(json.toString());
         } catch (Exception e) {
-            ToastUtil.showToastShort("任务确认参数错误");
+            ToastUtil.showFailureShort("任务确认参数错误");
         }
     }
 
@@ -1541,13 +1541,13 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     resetAllAfterComplete();
                     scanFor = "Location";
                     inputEditText.setText("");
-                    ToastUtil.showToastShort("任务确认成功，请扫描库位");
+                    ToastUtil.showSuccessShort("任务确认成功，请扫描库位");
                 } else {
                     inputEditText.setText("");
-                    ToastUtil.showToastShort(status.optString("Message", "任务确认未被接受"));
+                    ToastUtil.showFailureShort(status.optString("Message", "任务确认未被接受"));
                 }
             } catch (Exception e) {
-                ToastUtil.showToastShort("任务确认成功，但解析失败");
+                ToastUtil.showFailureShort("任务确认成功，但解析失败");
             }
         }
     }
@@ -1581,14 +1581,14 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     }
                 }
                 if (currentItems.isEmpty()) {
-                    ToastUtil.showToastShort("没有查询到物料");
+                    ToastUtil.showFailureShort("没有查询到物料");
                 } else if (currentItems.size() == 1) {
                     selectItem(currentItems.get(0));
                 } else {
                     showItemCandidateDialog(currentItems);
                 }
             } catch (Exception e) {
-                ToastUtil.showToastShort("查询物料结果解析失败");
+                ToastUtil.showFailureShort("查询物料结果解析失败");
             }
         }
     }
@@ -1609,21 +1609,21 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 JSONObject root = new JSONObject(result.getInfo());
                 JSONObject status = firstObject(root, "Result");
                 if (status != null && !status.optBoolean("Accepted", true)) {
-                    ToastUtil.showToastShort(status.optString("Message", "作业操作未被接受"));
+                    ToastUtil.showFailureShort(status.optString("Message", "作业操作未被接受"));
                     return;
                 }
                 long newSessionId = status == null ? 0 : status.optLong("CountSession_ID", 0);
                 if (newSessionId > 0) {
                     countSessionId = newSessionId;
                 }
-                ToastUtil.showToastShort(status == null ? "作业操作成功" : status.optString("Message", "作业操作成功"));
+                ToastUtil.showSuccessShort(status == null ? "作业操作成功" : status.optString("Message", "作业操作成功"));
                 if (countSessionId > 0) {
                     new JobQueryAsyncTask("Dashboard").execute();
                 } else {
                     new JobQueryAsyncTask("Jobs").execute();
                 }
             } catch (Exception e) {
-                ToastUtil.showToastShort("作业操作成功，但解析失败");
+                ToastUtil.showFailureShort("作业操作成功，但解析失败");
             }
         }
     }
@@ -1649,7 +1649,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 showError(result, operation + "操作失败");
                 return;
             }
-            ToastUtil.showToastShort(operation + "操作成功");
+            ToastUtil.showSuccessShort(operation + "操作成功");
             refreshLocationResult();
         }
     }
@@ -1707,7 +1707,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             JSONObject root = new JSONObject(json);
             JSONArray sessions = root.optJSONArray("Sessions");
             if (sessions == null || sessions.length() == 0) {
-                ToastUtil.showToastShort("没有可用的草稿作业");
+                ToastUtil.showFailureShort("没有可用的草稿作业");
                 return;
             }
             String[] items = new String[sessions.length()];
@@ -1779,7 +1779,9 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 if (status != null) {
                     tvScopeSession.setText(status.optString("Message", "扫描范围成功"));
                     if (!status.optBoolean("Accepted", true)) {
-                        ToastUtil.showToastShort(status.optString("Message", "扫描范围未被接受"));
+                        ToastUtil.showFailureShort(status.optString("Message", "扫描范围未被接受"));
+                    } else {
+                        ToastUtil.showSuccessShort(status.optString("Message", "扫描范围成功"));
                     }
                 }
             } catch (Exception e) {
@@ -1838,7 +1840,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             JSONObject root = new JSONObject(json);
             JSONArray sessions = root.optJSONArray("Sessions");
             if (sessions == null || sessions.length() == 0) {
-                ToastUtil.showToastShort("手机端暂不支持新建盘点作业，请在PC端创建后选择");
+                ToastUtil.showFailureShort("手机端暂不支持新建盘点作业，请在PC端创建后选择");
                 return;
             }
             String[] items = new String[sessions.length()];
@@ -1869,7 +1871,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     })
                     .show();
         } catch (Exception e) {
-            ToastUtil.showToastShort("解析盘点作业失败");
+            ToastUtil.showFailureShort("解析盘点作业失败");
         }
     }
 
@@ -1885,7 +1887,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             }
             JSONArray sheets = root.optJSONArray("Sheets");
             if (sheets == null || sheets.length() == 0) {
-                ToastUtil.showToastShort("手机端暂不支持新建盘点表，请在PC端创建后选择");
+                ToastUtil.showFailureShort("手机端暂不支持新建盘点表，请在PC端创建后选择");
                 return;
             }
             String[] items = new String[sheets.length()];
@@ -1918,7 +1920,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     })
                     .show();
         } catch (Exception e) {
-            ToastUtil.showToastShort("解析盘点表失败");
+            ToastUtil.showFailureShort("解析盘点表失败");
         }
     }
 
@@ -1948,7 +1950,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     status = new JSONObject();
                 }
                 if (!status.optBoolean("Accepted", true)) {
-                    ToastUtil.showToastShort(status.optString("Message", "库位未被接受"));
+                    ToastUtil.showFailureShort(status.optString("Message", "库位未被接受"));
                     return;
                 }
                 JSONObject location = firstObject(root, "Location");
@@ -1982,9 +1984,9 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 resetLocationItemState();
                 updateTaskInfo();
                 scanFor = "Item";
-                ToastUtil.showToastShort(status.optString("Message", "库位扫描成功"));
+                ToastUtil.showSuccessShort(status.optString("Message", "库位扫描成功"));
             } catch (Exception e) {
-                ToastUtil.showToastShort("解析库位结果失败");
+                ToastUtil.showFailureShort("解析库位结果失败");
             }
         }
     }
@@ -2012,7 +2014,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 JSONObject root = new JSONObject(result.getInfo());
                 JSONArray items = root.optJSONArray("Items");
                 if (items == null || items.length() == 0) {
-                    ToastUtil.showToastShort("没有解析到物料");
+                    ToastUtil.showFailureShort("没有解析到物料");
                     return;
                 }
                 currentItems.clear();
@@ -2028,7 +2030,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     showItemCandidateDialog(currentItems);
                 }
             } catch (Exception e) {
-                ToastUtil.showToastShort("解析物料结果失败");
+                ToastUtil.showFailureShort("解析物料结果失败");
             }
         }
     }
@@ -2088,7 +2090,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     status = new JSONObject();
                 }
                 if (!status.optBoolean("Accepted", true)) {
-                    ToastUtil.showToastShort(status.optString("Message", "保存未被接受"));
+                    ToastUtil.showFailureShort(status.optString("Message", "保存未被接受"));
                     return;
                 }
                 countUnitId = status.optLong("CountUnit_ID", countUnitId);
@@ -2098,7 +2100,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 savedItemCountInLocation++;
                 savedItemScanSet.add(itemScanX);
                 bindRecords(root.optJSONArray("Records"));
-                ToastUtil.showToastShort("保存成功");
+                ToastUtil.showSuccessShort("保存成功");
                 if (countCategory == 1) {
                     completeLargeCountTask();
                 } else {
@@ -2108,7 +2110,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     }
                 }
             } catch (Exception e) {
-                ToastUtil.showToastShort("保存成功，但解析返回结果失败");
+                ToastUtil.showFailureShort("保存成功，但解析返回结果失败");
             }
         }
     }
@@ -2140,9 +2142,9 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 canInput = status.optBoolean("CanInput", canInput);
                 locationStateVersion = status.optString("StateVersion", locationStateVersion);
                 bindRecords(root.optJSONArray("Records"));
-                ToastUtil.showToastShort(status.optString("Message", "库位结果已刷新"));
+                ToastUtil.showSuccessShort(status.optString("Message", "库位结果已刷新"));
             } catch (Exception e) {
-                ToastUtil.showToastShort("刷新库位失败");
+                ToastUtil.showFailureShort("刷新库位失败");
             }
         }
     }
@@ -2179,11 +2181,11 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     status = new JSONObject();
                 }
                 if (!status.optBoolean("Accepted", true)) {
-                    ToastUtil.showToastShort(status.optString("Message", "完成库位未被接受"));
+                    ToastUtil.showFailureShort(status.optString("Message", "完成库位未被接受"));
                     return;
                 }
                 locationStateVersion = status.optString("StateVersion", locationStateVersion);
-                ToastUtil.showToastShort(countCategory == 1 ? "本任务已完成" : "完成库位成功");
+                ToastUtil.showSuccessShort(countCategory == 1 ? "本任务已完成" : "完成库位成功");
                 resetAllAfterComplete();
                 if (countCategory == 1) {
                     labelCiId = 0;
@@ -2193,7 +2195,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 scanFor = countCategory == 1 ? "Task" : "Location";
                 inputEditText.requestFocus();
             } catch (Exception e) {
-                ToastUtil.showToastShort("完成库位成功，但解析返回结果失败");
+                ToastUtil.showFailureShort("完成库位成功，但解析返回结果失败");
             }
         }
     }
@@ -2222,7 +2224,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 productSearchRecyclerView.setAdapter(null);
                 productSearchLayout.setVisibility(View.GONE);
                 originalDataLayout.setVisibility(View.VISIBLE);
-                ToastUtil.showToastShort("没有查询到物料");
+                ToastUtil.showFailureShort("没有查询到物料");
                 return;
             }
 

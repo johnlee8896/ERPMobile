@@ -178,7 +178,7 @@ public class ProductCheckInventoryManuPalletNotActivity extends BaseActivity {
             @Override
             public void onClick(View v) {
                 if (SelectCI == null) {
-                    Toast.makeText(ProductCheckInventoryManuPalletNotActivity.this, "请先选择盘点表", Toast.LENGTH_LONG).show();
+                    ToastUtil.showFailureLong("请先选择盘点表");
                     inputEditText.setText("");
                     return;
                 }
@@ -193,7 +193,7 @@ public class ProductCheckInventoryManuPalletNotActivity extends BaseActivity {
             @Override
             public void onClick(View v) {
                 if (thePlace == null) {
-                    ToastUtil.showToastLong("请先扫描托盘所在的仓库单元位置条码");
+                    ToastUtil.showFailureLong("请先扫描托盘所在的仓库单元位置条码");
                     inputEditText.setText("");
                     return;
                 }
@@ -208,14 +208,14 @@ public class ProductCheckInventoryManuPalletNotActivity extends BaseActivity {
             @Override
             public void onClick(View v) {
                 if (SelectCI == null) {
-                    Toast.makeText(ProductCheckInventoryManuPalletNotActivity.this, "请先选择盘点表", Toast.LENGTH_LONG).show();
+                    ToastUtil.showFailureLong("请先选择盘点表");
                     return;
                 }
 
                 String qty = realQtyTextView.getText().toString();
 
                 if (qty.equals("")) {
-                    ToastUtil.showToastShort("数量为空!");
+                    ToastUtil.showFailureShort("数量为空!");
                     return;
                 }
 
@@ -259,7 +259,7 @@ protected void onTextChangedSafe(CharSequence text) {
                     return;
                 }
                 if (!inventoryFileSelect) {
-                    ToastUtil.showToastShort("请先选择盘点表！");
+                    ToastUtil.showFailureShort("请先选择盘点表！");
                     inputEditText.setText("");
                     return;
                 }
@@ -325,11 +325,11 @@ protected void onTextChangedSafe(CharSequence text) {
         searchButton.setOnClickListener(v -> {
 
             if (!StringUtils.isStringValid(searchEditText.getText().toString())) {
-                ToastUtil.showToastShort("您的搜索内容为为空！");
+                ToastUtil.showFailureShort("您的搜索内容为为空！");
                 return;
             }
             if (!inventoryFileSelect) {
-                ToastUtil.showToastShort("请先选择盘点表！");
+                ToastUtil.showFailureShort("请先选择盘点表！");
                 return;
             }
 
@@ -455,7 +455,7 @@ protected void onTextChangedSafe(CharSequence text) {
         if (result.contains("/")) {
             System.out.println("result = " + result);
             if (!inventoryFileSelect) {
-                ToastUtil.showToastShort("请先选择盘点表！");
+                ToastUtil.showFailureShort("请先选择盘点表！");
                 inputEditText.setText("");
                 return;
             }
@@ -472,7 +472,7 @@ protected void onTextChangedSafe(CharSequence text) {
                 //2024-06-25 john这里只处理成品的扫描
                 if (result.startsWith("OldNoPallet") && qrContent.length > 8) {
                     if (!istHasSelect) {
-                        ToastUtil.showToastShort("请先扫描库位码！");
+                        ToastUtil.showFailureShort("请先扫描库位码！");
                         inputEditText.setText("");
                         return;
                     }
@@ -494,7 +494,7 @@ protected void onTextChangedSafe(CharSequence text) {
                     inputEditText.setText("");
 //                    }
                 }else if (result.startsWith("OldPallet") && qrContent.length > 8) {
-                    ToastUtil.showToastShort("该标签是托盘手工，请到托盘手工界面盘点");
+                    ToastUtil.showFailureShort("该标签是托盘手工，请到托盘手工界面盘点");
                 }
             }
         }
@@ -508,7 +508,7 @@ protected void onTextChangedSafe(CharSequence text) {
                 thePlace = istPlaceEntity;
                 //清空
             } else {
-                Toast.makeText(ProductCheckInventoryManuPalletNotActivity.this, istPlaceEntity.getErrorInfo(), Toast.LENGTH_LONG).show();
+                ToastUtil.showFailureLong(istPlaceEntity.getErrorInfo());
 
             }
 
@@ -563,7 +563,7 @@ protected void onTextChangedSafe(CharSequence text) {
 
         @Override
         protected void onPostExecute(Void result) {
-            if (ws_result.getResult()) {
+            if (ws_result != null && ws_result.getResult()) {
                 CommonUtil.ShowToast(ProductCheckInventoryManuPalletNotActivity.this,
                         "提交成功", R.mipmap.smiley, Toast.LENGTH_SHORT);
 
@@ -585,7 +585,7 @@ protected void onTextChangedSafe(CharSequence text) {
                 eachBoxQtyEditText.setText("");
 
             } else {
-                ToastUtil.showToastLong("提交失败" + ws_result.getErrorInfo());
+                ToastUtil.showFailureLong(ws_result == null ? "接口无返回结果" : "提交失败" + ws_result.getErrorInfo());
 
             }
 

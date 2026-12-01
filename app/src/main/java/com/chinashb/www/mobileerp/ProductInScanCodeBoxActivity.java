@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.os.AsyncTask;
 import android.os.Bundle;
 import android.support.annotation.Nullable;
+import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.WindowManager;
@@ -245,7 +246,7 @@ public class ProductInScanCodeBoxActivity extends BaseActivity implements View.O
 
                 @Override
                 public void onError(String message) {
-                    ToastUtil.showToastShort(message);
+                    ToastUtil.showFailureShort(message);
                 }
             });
             return;
@@ -276,16 +277,16 @@ public class ProductInScanCodeBoxActivity extends BaseActivity implements View.O
                     ProductPalletCodeParser.PalletCode pallet =
                             ProductPalletCodeParser.parse(content);
                     if (pallet == null) {
-                        ToastUtil.showToastShort("成品托盘码格式不正确");
+                        ToastUtil.showFailureShort("成品托盘码格式不正确");
                         return;
                     }
                     int boxId = pallet.boxId;
                     if (boxIDList.contains(boxId)) {
-                        ToastUtil.showToastShort("该托盘已在列表中，请勿重复扫描！");
+                        ToastUtil.showFailureShort("该托盘已在列表中，请勿重复扫描！");
                     } else {
 
                         if (boxIDList.size() > 2) {
-                            ToastUtil.showToastShort("成品连续扫描一次不超过3托");
+                            ToastUtil.showFailureShort("成品连续扫描一次不超过3托");
                         } else {
                             StringBuilder tempBoxInfoSBuilder = new StringBuilder();
 //                            tempBoxInfoSBuilder.append("\n\n");
@@ -369,7 +370,7 @@ public class ProductInScanCodeBoxActivity extends BaseActivity implements View.O
             new IntentIntegrator(this).setCaptureActivity(CustomScannerActivity.class).initiateScan();
             inputEditText.setText("");
         } else {
-            ToastUtil.showToastShort("没有扫描箱码或仓库位置码没有成功，请重新扫描！");
+            ToastUtil.showFailureShort("没有扫描箱码或仓库位置码没有成功，请重新扫描！");
         }
 
 
@@ -434,12 +435,12 @@ public class ProductInScanCodeBoxActivity extends BaseActivity implements View.O
                 ExeWarehouseProductInCodeBoxAsyncTask task = new ExeWarehouseProductInCodeBoxAsyncTask();
                 task.execute();
             } else {
-                ToastUtil.showToastShort("没有扫描仓库位置码，请重新扫描！");
+                ToastUtil.showFailureShort("没有扫描仓库位置码，请重新扫描！");
             }
 
         } else {
             CommAlertDialog.DialogBuilder builder = new CommAlertDialog.DialogBuilder(this)
-                    .setTitle("").setMessage("您当前程序账号有误，需重新登录！")
+                    .setTitle("").setMessage("您当前程序账号有误，需重新登录！").setOperationResult(false)
                     .setLeftText("确定");
 
 
@@ -625,11 +626,11 @@ public class ProductInScanCodeBoxActivity extends BaseActivity implements View.O
                     //todo 直接执行入库登帐
                     handleIntoWareHouse();
                 }else{
-                    ToastUtil.showToastLong(thePlace.getErrorInfo());
+                    ToastUtil.showFailureLong(thePlace.getErrorInfo());
                 }
 
             } else {
-                ToastUtil.showToastShort("地址码获取错误，请重新扫描！");
+                ToastUtil.showFailureShort("地址码获取错误，请重新扫描！");
             }
             //tv.setText(fahren + "∞ F");
 
@@ -656,7 +657,6 @@ public class ProductInScanCodeBoxActivity extends BaseActivity implements View.O
     private class ExeWarehouseProductInCodeBoxAsyncTask extends AsyncTask<String, Void, Void> {
         //        WsResult ws_result;
         List<WsResult> wsResultList = new ArrayList<>();
-        List<WsResult> errorWSResultList = new ArrayList<>();
 
         @Override
         protected Void doInBackground(String... params) {
@@ -687,11 +687,6 @@ public class ProductInScanCodeBoxActivity extends BaseActivity implements View.O
                 WsResult result = WebServiceUtil.op_Product_Manu_In_Pallet(scanInBoxID, thePlace.getIst_ID(), thePlace.getSub_Ist_ID(), remark);
 //                WsResult result = WebServiceUtil.op_Product_Manu_In_Pallet(scanInBoxID, 10013, 48248, remark);
                 wsResultList.add(result);
-                if (result.getResult()) {
-                    //// TODO: 2024/5/8  这里会被理解为remove index而非object
-                } else {
-                    errorWSResultList.add(result);
-                }
                 //// TODO: 2024/5/8 不论成功与否都要移除，否则每次执行的都是同一个
                 tempBoxIDList.remove(0);
                 count++;
@@ -720,7 +715,7 @@ public class ProductInScanCodeBoxActivity extends BaseActivity implements View.O
                         if (!TextUtils.isEmpty(errorInfo)) {
                             if (errorInfo.contains("月份与批次") && errorInfo.contains("不一致")) {
                                 CommAlertDialog.DialogBuilder builder = new CommAlertDialog.DialogBuilder(ProductInScanCodeBoxActivity.this)
-                                        .setTitle("").setMessage("当前托盘号月份与批次月份不一致，是否修改月份，点确定为修改，点取消则直接入库！")
+                                        .setTitle("").setMessage("当前托盘号月份与批次月份不一致，是否修改月份，点确定为修改，点取消则直接入库！").setOperationResult(false)
                                         .setLeftText("确定修改")
                                         .setRightText("直接入库");
 
@@ -747,21 +742,25 @@ public class ProductInScanCodeBoxActivity extends BaseActivity implements View.O
                             } else {
 //                                CommonUtil.ShowToast(ProductInScanCodeBoxActivity.this, ws_result.getErrorInfo(), R.mipmap.warning);
                                 CommonUtil.ShowToast(ProductInScanCodeBoxActivity.this, ws_result.getErrorInfo(), R.mipmap.warning);
-                                ToastUtil.showToastShort(ws_result.getErrorInfo());
                                 handleFinishIfError();
                             }
+                        } else {
+                            ToastUtil.showFailureLong("入库失败");
+                            handleFinishIfError();
                         }
-
                     } else {
                         handleAllInCorrect();
                     }
 
+                } else {
+                    ToastUtil.showFailureLong("接口无返回结果");
+                    handleFinishIfError();
                 }
             } else {
                 //判断是否全部成功
-                boolean allCorrect = true;
+                boolean allCorrect = !wsResultList.isEmpty();
                 for (int i = 0; i < wsResultList.size(); i++) {
-                    if (!wsResultList.get(i).getResult()) {
+                    if (wsResultList.get(i) == null || !wsResultList.get(i).getResult()) {
                         allCorrect = false;
                         break;
                     }
@@ -785,51 +784,39 @@ public class ProductInScanCodeBoxActivity extends BaseActivity implements View.O
                         WsResult wsResult = wsResultList.get(currentAsyncTaskIndex);
 //                        int tempBoxID = boxIDList.get(index);
                         int tempBoxID = boxIDList.get(currentAsyncTaskIndex);
-                        if (wsResult != null) {
-                            if (!wsResult.getResult()) {
-                                errorBoxIDList.add(tempBoxID);
-                                String errorInfo = wsResult.getErrorInfo();
-                                if (!TextUtils.isEmpty(errorInfo)) {
-                                    if (errorInfo.contains("月份与批次") && errorInfo.contains("不一致")) {
-                                        CommAlertDialog.DialogBuilder builder = new CommAlertDialog.DialogBuilder(ProductInScanCodeBoxActivity.this)
-                                                .setTitle("").setMessage("当前托盘号月份与批次月份不一致，是否修改月份，点确定为修改，点取消则直接入库！")
-                                                .setLeftText("确定修改")
-                                                .setRightText("直接入库");
-
-
-                                        builder.setOnViewClickListener(new OnDialogViewClickListener() {
-                                            @Override
-                                            public void onViewClick(Dialog dialog, View v, int tag) {
-                                                switch (tag) {
-                                                    case CommAlertDialog.TAG_CLICK_LEFT:
-//                                                      //修改托盘月份
-                                                        modifyPalletMonth();
-                                                        dialog.dismiss();
-                                                        break;
-                                                    case CommAlertDialog.TAG_CLICK_RIGHT:
-//                                                      //直接入库
-                                                        handleProductInNeglectMonth(tempBoxID);
-                                                        dialog.dismiss();
-                                                        break;
-                                                }
-                                            }
-                                        });
-                                        builder.create().show();
-                                    } else {
-//                                        CommonUtil.ShowToast(ProductInScanCodeBoxActivity.this, wsResult.getErrorInfo(), R.mipmap.warning);
-                                        errorBoxResultInfoStringList.add(errorInfo);
-                                        isCurrentScanInTaskEnd = true;
-                                        currentAsyncTaskIndex++;
-                                    }
-                                }
-
-                            }//循环里的如果成功就暂不提示
-//                            else {
-//                                handleAllInCorrect();
-//                            }
-
+                        if (wsResult != null && wsResult.getResult()) {
+                            isCurrentScanInTaskEnd = true;
+                            currentAsyncTaskIndex++;
+                            continue;
                         }
-//                        index++;
+
+                        errorBoxIDList.add(tempBoxID);
+                        String errorInfo = wsResult == null ? "接口无返回结果" : wsResult.getErrorInfo();
+                        if (TextUtils.isEmpty(errorInfo)) {
+                            errorInfo = "入库失败";
+                        }
+                        if (errorInfo.contains("月份与批次") && errorInfo.contains("不一致")) {
+                            CommAlertDialog.DialogBuilder builder = new CommAlertDialog.DialogBuilder(ProductInScanCodeBoxActivity.this)
+                                    .setMessage("当前托盘号月份与批次月份不一致，是否修改月份，点确定为修改，点取消则直接入库！")
+                                    .setOperationResult(false)
+                                    .setLeftText("确定修改")
+                                    .setRightText("直接入库");
+                            builder.setOnViewClickListener((dialog, view, tag) -> {
+                                if (tag == CommAlertDialog.TAG_CLICK_LEFT) {
+                                    modifiedMonthBoxID = tempBoxID;
+                                    modifyPalletMonth();
+                                    dialog.dismiss();
+                                } else if (tag == CommAlertDialog.TAG_CLICK_RIGHT) {
+                                    handleProductInNeglectMonth(tempBoxID);
+                                    dialog.dismiss();
+                                }
+                            });
+                            builder.create().show();
+                        } else {
+                            errorBoxResultInfoStringList.add(errorInfo);
+                            isCurrentScanInTaskEnd = true;
+                            currentAsyncTaskIndex++;
+                        }
                     }
 //                    for (int i = 0; i < wsResultList.size(); i++) {
 //                        WsResult wsResult = wsResultList.get(i);
@@ -883,16 +870,26 @@ public class ProductInScanCodeBoxActivity extends BaseActivity implements View.O
             //// TODO: 2024/5/10 因为是异步，所以下面的执行也许上面的还没有执行完
             if (isInContinuousModeAndHasPossibleError && isCurrentScanInTaskEnd) {
                 if (errorBoxIDList != null && errorBoxIDList.size() > 0) {
-                    StringBuilder stringBuilder = new StringBuilder();
+                    SpannableStringBuilder stringBuilder = new SpannableStringBuilder();
+                    for (int i = 0; i < wsResultList.size(); i++) {
+                        WsResult scanResult = wsResultList.get(i);
+                        if (scanResult != null && scanResult.getResult()) {
+                            CommonUtil.appendOperationResult(ProductInScanCodeBoxActivity.this,
+                                    stringBuilder, String.format("箱号为VG/%d的入库成功！", boxIDList.get(i)), true);
+                            stringBuilder.append("\n\n");
+                        }
+                    }
                     for (int i = 0; i < errorBoxIDList.size(); i++) {
-                        if (errorBoxResultInfoStringList.size() > 0) {
-                            stringBuilder.append(String.format("箱号为VG/%d的入库有错误，错误信息为：", errorBoxIDList.get(i)));
-                            stringBuilder.append(errorBoxResultInfoStringList.get(i)).append("\n\n");
+                        if (i < errorBoxResultInfoStringList.size()) {
+                            CommonUtil.appendOperationResult(ProductInScanCodeBoxActivity.this, stringBuilder,
+                                    String.format("箱号为VG/%d的入库有错误，错误信息为：%s",
+                                            errorBoxIDList.get(i), errorBoxResultInfoStringList.get(i)), false);
+                            stringBuilder.append("\n\n");
                         }
                     }
                     if (stringBuilder.toString().trim().length() > 0) {
                         CommAlertDialog.DialogBuilder builder = new CommAlertDialog.DialogBuilder(ProductInScanCodeBoxActivity.this)
-                                .setTitle("此入库信息提示").setMessage(stringBuilder.toString())
+                                .setTitle("此入库信息提示").setFormattedMessage(stringBuilder)
                                 .setMiddleText("确定");
 
 
@@ -959,11 +956,11 @@ public class ProductInScanCodeBoxActivity extends BaseActivity implements View.O
         @Override
         protected void onPostExecute(Void result) {
             //tv.setText(fahren + "∞ F");KXCA252A1200415F0002002
-            if (ws_result.getResult()) {
-                //添加库位与manuLot的关联
-//                    addIstSubIstManuLotRelation(boxItemEntity);
-//                boxItemEntityList.remove(entity);
-//                adapter.setData(boxItemEntityList);
+            if (ws_result == null) {
+                ToastUtil.showFailureLong("接口无返回结果");
+                isCurrentScanInTaskEnd = true;
+                currentAsyncTaskIndex++;
+                return;
             }
             if (ws_result != null) {
                 if (!ws_result.getResult()) {
@@ -1080,11 +1077,11 @@ public class ProductInScanCodeBoxActivity extends BaseActivity implements View.O
         @Override
         protected void onPostExecute(Void result) {
             //tv.setText(fahren + "∞ F");KXCA252A1200415F0002002
-            if (ws_result.getResult()) {
-                //添加库位与manuLot的关联
-//                    addIstSubIstManuLotRelation(boxItemEntity);
-//                boxItemEntityList.remove(entity);
-//                adapter.setData(boxItemEntityList);
+            if (ws_result == null) {
+                ToastUtil.showFailureLong("接口无返回结果");
+                isCurrentScanInTaskEnd = true;
+                currentAsyncTaskIndex++;
+                return;
             }
             if (ws_result != null) {
                 if (!ws_result.getResult()) {
@@ -1093,7 +1090,7 @@ public class ProductInScanCodeBoxActivity extends BaseActivity implements View.O
                     if (!TextUtils.isEmpty(errorInfo)) {
                         if (errorInfo.contains("月份与批次") && errorInfo.contains("不一致")) {
                             CommAlertDialog.DialogBuilder builder = new CommAlertDialog.DialogBuilder(ProductInScanCodeBoxActivity.this)
-                                    .setTitle("").setMessage("当前托盘号月份与批次月份不一致，是否修改月份，点确定为修改，点取消则直接入库！")
+                                    .setTitle("").setMessage("当前托盘号月份与批次月份不一致，是否修改月份，点确定为修改，点取消则直接入库！").setOperationResult(false)
                                     .setLeftText("确定修改")
                                     .setRightText("直接入库");
 
@@ -1196,7 +1193,7 @@ public class ProductInScanCodeBoxActivity extends BaseActivity implements View.O
             if (ws_result != null && ws_result.getResult()){
                 ToastUtil.showToastLong("建议库位:" + ws_result.getErrorInfo());
             }else{
-                ToastUtil.showToastShort("未能获取建议库位");
+                ToastUtil.showFailureShort("未能获取建议库位");
 
             }
         }

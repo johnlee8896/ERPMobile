@@ -7,6 +7,7 @@ import android.os.AsyncTask;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.support.annotation.Nullable;
+import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
 import android.view.View;
 import android.widget.Button;
@@ -17,6 +18,7 @@ import com.chinashb.www.mobileerp.basicobject.MpiWcBean;
 import com.chinashb.www.mobileerp.basicobject.WsResult;
 import com.chinashb.www.mobileerp.bean.IssueOutBackUpBean;
 import com.chinashb.www.mobileerp.bean.MWIssueItemOutParam;
+import com.chinashb.www.mobileerp.funs.CommonUtil;
 import com.chinashb.www.mobileerp.funs.WebServiceUtil;
 import com.chinashb.www.mobileerp.singleton.UserSingleton;
 import com.chinashb.www.mobileerp.utils.IntentConstant;
@@ -130,7 +132,7 @@ public class MWBackUpListActivity extends BaseActivity {
         if (mpiwc_ID > 0) {
             getBackUpList();
         } else {
-            ToastUtil.showToastShort("参数有误，未能获取备料的计划！");
+            ToastUtil.showFailureShort("参数有误，未能获取备料的计划！");
         }
         // codex by john 2026-09-04 16:01 - 自定义返回按钮
         backButton.setOnClickListener(v -> finish());
@@ -168,7 +170,7 @@ public class MWBackUpListActivity extends BaseActivity {
         if (requestCode == IntentConstant.Intent_Request_Backup_To_PartMove_Activity){
             boolean moveResult = data.getBooleanExtra(IntentConstant.Intent_Extra_backup_rework_move_result_boolean,false);
             if (moveResult){
-                ToastUtil.showToastShort("撤回备料的移库成功！");
+                ToastUtil.showSuccessShort("撤回备料的移库成功！");
                 backUpBean = data.getParcelableExtra(IntentConstant.Intent_Extra_Backup_bean);
 //                intent.putExtra(IntentConstant.Intent_Extra_backup_rework_move_ist_id,thePlace != null ? thePlace.getIst_ID() : 0) ;
 //                intent.putExtra(IntentConstant.Intent_Extra_backup_rework_move_sub_ist_id,thePlace != null ? thePlace.getSub_Ist_ID() : 0);
@@ -186,7 +188,7 @@ public class MWBackUpListActivity extends BaseActivity {
                 refreshAdapter();
 
             }else{
-                ToastUtil.showToastShort("撤回备料的移库失败！");
+                ToastUtil.showFailureShort("撤回备料的移库失败！");
             }
         }
     }
@@ -229,7 +231,7 @@ public class MWBackUpListActivity extends BaseActivity {
 
         // codex by john 2026-09-04 16:15 - 一键出库只处理选中的普通条目，明确过滤掉额外条目，避免额外与普通混出
         if (isBatchOutInFlight) {
-            ToastUtil.showToastShort("一键出库正在执行，请勿重复提交");
+            ToastUtil.showFailureShort("一键出库正在执行，请勿重复提交");
             return;
         }
 
@@ -240,20 +242,20 @@ public class MWBackUpListActivity extends BaseActivity {
             }
         }
         if (selectedNormalList.size() == 0) {
-            ToastUtil.showToastShort("未有待投料出库数据！");
+            ToastUtil.showFailureShort("未有待投料出库数据！");
             return;
         }
 
         String fingerprint = buildBatchFingerprint(selectedNormalList);
         long elapsed = SystemClock.elapsedRealtime() - lastBatchAttemptAt;
         if (successfulBatchFingerprints.contains(fingerprint)) {
-            ToastUtil.showToastShort("该批次已出库成功，请勿重复提交");
+            ToastUtil.showFailureShort("该批次已出库成功，请勿重复提交");
             return;
         }
         if (fingerprint.equals(lastBatchFingerprint) && !lastBatchSucceeded) {
             if (elapsed < BATCH_DUPLICATE_WINDOW_MS) {
                 long remainSeconds = (BATCH_DUPLICATE_WINDOW_MS - elapsed + 999) / 1000;
-                ToastUtil.showToastShort("相同参数不可重复提交，请 " + remainSeconds + " 秒后重试");
+                ToastUtil.showFailureShort("相同参数不可重复提交，请 " + remainSeconds + " 秒后重试");
                 return;
             }
         }
@@ -341,7 +343,7 @@ public class MWBackUpListActivity extends BaseActivity {
             BackupExtraOutAsyncTask task = new BackupExtraOutAsyncTask(selectedExtraList);
             task.execute();
         } else {
-            ToastUtil.showToastShort("请先选择额外领料备料条目！");
+            ToastUtil.showFailureShort("请先选择额外领料备料条目！");
         }
     }
 
@@ -349,6 +351,7 @@ public class MWBackUpListActivity extends BaseActivity {
     private class BackupExtraOutAsyncTask extends AsyncTask<String, Void, String> {
         private final List<IssueOutBackUpBean> extraList;
         private ProgressDialog progressDialog;
+        private boolean succeeded;
 
         BackupExtraOutAsyncTask(List<IssueOutBackUpBean> extraList) {
             this.extraList = extraList;
@@ -377,10 +380,14 @@ public class MWBackUpListActivity extends BaseActivity {
                         backUpBean.getToIst_ID(), backUpBean.getToSub_Ist_ID(),
                         backUpBean.getSMLI_ID(), 0L, backUpBean.getSMT_ID(),
                         backUpBean.getQty() + "", backUpBean.getRemark(), new Date(), backUpBean.getScanX());
+                if (wsResult == null) {
+                    return "接口无返回结果";
+                }
                 if (!wsResult.getResult()) {
                     return "失败！" + wsResult.getErrorInfo();
                 }
             }
+            succeeded = true;
             return "额外领料备料出库成功！请选择剩余普通条目出库。";
         }
 
@@ -392,7 +399,7 @@ public class MWBackUpListActivity extends BaseActivity {
             }
             refreshAdapter();
             CommAlertDialog.DialogBuilder builder = new CommAlertDialog.DialogBuilder(MWBackUpListActivity.this)
-                    .setTitle("额外领料备料出库信息").setMessage(result)
+                    .setTitle("额外领料备料出库信息").setMessage(result).setOperationResult(succeeded)
                     .setLeftText("确定");
             builder.setOnViewClickListener(new OnDialogViewClickListener() {
                 @Override
@@ -517,7 +524,7 @@ public class MWBackUpListActivity extends BaseActivity {
     }
 
     private void getNoData() {
-        ToastUtil.showToastShort("没有获取到相关数据！");
+        ToastUtil.showFailureShort("没有获取到相关数据！");
         emptyLayoutView.setVisibility(View.VISIBLE);
         orderRecyclerView.setVisibility(View.GONE);
         selectAllButton.setEnabled(false);
@@ -537,6 +544,7 @@ public class MWBackUpListActivity extends BaseActivity {
         private final List<IssueOutBackUpBean> normalList;
         private final String fingerprint;
         private ProgressDialog progressDialog;
+        private boolean succeeded;
 
         BackupOUtBatchAsyncTask(List<IssueOutBackUpBean> normalList, String fingerprint) {
             this.normalList = normalList;
@@ -561,7 +569,8 @@ public class MWBackUpListActivity extends BaseActivity {
                 if (wsResult == null) {
                     return "失败！网络请求失败，请稍后重试";
                 }
-                if (wsResult.getResult()) {
+                succeeded = wsResult.getResult();
+                if (succeeded) {
                     return "一键出库成功！";
                 } else {
                     return "失败！" + wsResult.getErrorInfo();
@@ -609,7 +618,7 @@ public class MWBackUpListActivity extends BaseActivity {
             super.onPostExecute(result);
             isBatchOutInFlight = false;
             lastBatchFingerprint = fingerprint;
-            lastBatchSucceeded = "一键出库成功！".equals(result);
+            lastBatchSucceeded = succeeded;
             if (lastBatchSucceeded) {
                 successfulBatchFingerprints.add(fingerprint);
             }
@@ -620,7 +629,7 @@ public class MWBackUpListActivity extends BaseActivity {
                 progressDialog.dismiss();
             }
             CommAlertDialog.DialogBuilder builder = new CommAlertDialog.DialogBuilder(MWBackUpListActivity.this)
-                    .setTitle("备料一键出库信息").setMessage(result)
+                    .setTitle("备料一键出库信息").setMessage(result).setOperationResult(succeeded)
                     .setLeftText("确定");
 
 
@@ -640,7 +649,7 @@ public class MWBackUpListActivity extends BaseActivity {
         }
     }
 
-    private class BackupMWOutAsyncTask  extends AsyncTask<String, Void, String> {
+    private class BackupMWOutAsyncTask extends AsyncTask<String, Void, SpannableStringBuilder> {
         private ProgressDialog progressDialog;
 
         @Override
@@ -653,8 +662,8 @@ public class MWBackUpListActivity extends BaseActivity {
         }
 
         @Override
-        protected String doInBackground(String... strings) {
-            StringBuilder stringBuilder = new StringBuilder();
+        protected SpannableStringBuilder doInBackground(String... strings) {
+            SpannableStringBuilder stringBuilder = new SpannableStringBuilder();
             if (resultBeanList.size() > 0){
                 for (IssueOutBackUpBean backUpBean : resultBeanList){
 //                    WsResult ws_result = WebServiceUtil.op_Commit_MW_Issue_Item(mpiwc_ID, UserSingleton.get().getHRID(),backUpBean.getItemId(),backUpBean.getIV_ID(),backUpBean.getLotID(),
@@ -666,31 +675,34 @@ public class MWBackUpListActivity extends BaseActivity {
                             backUpBean.getLotNo() != null ? backUpBean.getLotNo():"",backUpBean.getToIst_ID(),backUpBean.getToSub_Ist_ID(),
                             backUpBean.getSMLI_ID(),0L,backUpBean.getSMT_ID(),backUpBean.getQty() + "",
                             new Date(),backUpBean.getScanX() != null ? backUpBean.getScanX() : "" );
-                    if (ws_result.getResult()){
-                        stringBuilder.append(backUpBean.getScanX()).append("成功！\n");
+                    if (ws_result != null && ws_result.getResult()){
+                        CommonUtil.appendOperationResult(MWBackUpListActivity.this, stringBuilder,
+                                backUpBean.getScanX() + "成功！\n", true);
 //                        resultBeanList.remove(backUpBean);
 //                        removedBeanList.add(backUpBean);
                         originalBeanList.remove(backUpBean);
                     }else {
-                        stringBuilder.append(backUpBean.getScanX()).append("失败！原因").append(ws_result.getErrorInfo()).append("\n");
+                        String reason = ws_result == null ? "接口无返回结果" : ws_result.getErrorInfo();
+                        CommonUtil.appendOperationResult(MWBackUpListActivity.this, stringBuilder,
+                                backUpBean.getScanX() + "失败！原因" + reason + "\n", false);
 
                     }
 
                 }
 
             }
-            return stringBuilder.toString();
+            return stringBuilder;
         }
 
         @Override
-        protected void onPostExecute(String result) {
+        protected void onPostExecute(SpannableStringBuilder result) {
             super.onPostExecute(result);
             // 关闭进度框
             if (progressDialog != null && progressDialog.isShowing()) {
                 progressDialog.dismiss();
             }
             CommAlertDialog.DialogBuilder builder = new CommAlertDialog.DialogBuilder(MWBackUpListActivity.this)
-                    .setTitle("备料出库信息").setMessage(result)
+                    .setTitle("备料出库信息").setFormattedMessage(result)
                     .setLeftText("确定");
 
 
