@@ -9,12 +9,15 @@ import android.widget.TextView;
 import com.chinashb.www.mobileerp.basicobject.QueryAsyncTask;
 import com.chinashb.www.mobileerp.funs.OnLoadDataListener;
 import com.chinashb.www.mobileerp.singleton.UserSingleton;
+import com.chinashb.www.mobileerp.utils.MobileFeaturePermissionStore;
 import com.chinashb.www.mobileerp.warehouse.BuWarehouseAccountOutActivity;
 import com.chinashb.www.mobileerp.warehouse.BuWarehouseAccountTailInActivity;
 import com.chinashb.www.mobileerp.warehouse.ScanIstFindProductActivity;
 import com.chinashb.www.mobileerp.warehouse.StockProductDepartmentInActivity;
 import com.chinashb.www.mobileerp.warehouse.ProductShipWorkMainActivity;
 import com.chinashb.www.mobileerp.warehouse.ProductShipWorkCreateActivity;
+import com.chinashb.www.mobileerp.warehouse.StockCheckPartInvCommonNewActivity;
+import com.chinashb.www.mobileerp.warehouse.menu.WarehouseMenuRegistry;
 import com.google.gson.JsonObject;
 
 import java.util.HashMap;
@@ -45,6 +48,7 @@ public class StockProductMainActivity extends BaseActivity implements View.OnCli
     @BindView(R.id.product_main_product_rework_pallet_textView) TextView reworkPalletTextView;//成品整托返工
     @BindView(R.id.product_main_product_move_record_textView) TextView moveRecordTextView;//成品移库记录查询
     @BindView(R.id.product_main_check_inventory_common_all_box_textView) TextView checkInventoryCommonAllTextView;//成品标签统一盘点
+    @BindView(R.id.product_main_check_inventory_common_all_box_new_textView) TextView checkInventoryCommonAllNewTextView;//成品统一盘点（新）
     @BindView(R.id.product_main_product_department_in_textView) TextView departmentInTextView;//成品部门领料
     @BindView(R.id.product_main_product_ship_work_new_textView) TextView shipWorkNewTextView;//成品发货管理新
     @BindView(R.id.product_main_product_ship_work_h5oa_textView) TextView shipWorkH5OaTextView;//成品发货管理H5OA
@@ -57,6 +61,7 @@ public class StockProductMainActivity extends BaseActivity implements View.OnCli
 
         setViewsListener();
         handleGetDepartment();
+        applyMobileFeaturePermissions();
     }
 
     private void setViewsListener() {
@@ -77,6 +82,7 @@ public class StockProductMainActivity extends BaseActivity implements View.OnCli
         shipWorkNewTextView.setOnClickListener(this);
         shipWorkH5OaTextView.setOnClickListener(this);
         checkInventoryCommonAllTextView.setOnClickListener(this);
+        checkInventoryCommonAllNewTextView.setOnClickListener(this);
     }
 
     @Override
@@ -134,6 +140,11 @@ public class StockProductMainActivity extends BaseActivity implements View.OnCli
             Intent intent = new Intent(this, ProductCheckInventoryCommonAllActivity.class);
             startActivity(intent);
 
+        } else if (v == checkInventoryCommonAllNewTextView) {
+            Intent intent = new Intent(this, StockCheckPartInvCommonNewActivity.class);
+            intent.putExtra("Ac_Type", 2);
+            startActivity(intent);
+
         }
     }
 
@@ -156,6 +167,47 @@ public class StockProductMainActivity extends BaseActivity implements View.OnCli
                     }
                 }
             });
+        }
+    }
+
+    /**
+     * codex by john 2026-11-21 - 按人员功能按钮结果隐藏成品仓菜单。
+     * 策略未启用或没有成功缓存时保持原菜单。
+     */
+    private void applyMobileFeaturePermissions() {
+        int hrId = UserSingleton.get().getHRID();
+        if (!MobileFeaturePermissionStore.isPolicyEnabled(hrId)) {
+            return;
+        }
+        applyProductFeature(saleOutTextView, WarehouseMenuRegistry.MENU_PRODUCT_SALE_OUT);
+        applyProductFeature(saleOutCodeBoxTextView, WarehouseMenuRegistry.MENU_PRODUCT_SALE_OUT_PALLET);
+        applyProductFeature(scanBoxInTextView, WarehouseMenuRegistry.MENU_PRODUCT_SCAN_BOX_IN);
+        applyProductFeature(scanIstGetItemTextView, WarehouseMenuRegistry.MENU_PRODUCT_SCAN_IST);
+        applyProductFeature(buWarehouseInTextView, WarehouseMenuRegistry.MENU_PRODUCT_BU_WAREHOUSE_IN);
+        applyProductFeature(buWarehouseOutTextView, WarehouseMenuRegistry.MENU_PRODUCT_BU_WAREHOUSE_OUT);
+        applyProductFeature(codeBoxTextView, WarehouseMenuRegistry.MENU_PRODUCT_CODE_BOX);
+        applyProductFeature(codeBoxManuTextView, WarehouseMenuRegistry.MENU_PRODUCT_CODE_BOX_MANU);
+        applyProductFeature(dpOrderTextView, WarehouseMenuRegistry.MENU_PRODUCT_DELIVERY_ORDER);
+        applyProductFeature(reworkPalletTextView, WarehouseMenuRegistry.MENU_PRODUCT_REWORK_PALLET);
+        applyProductFeature(moveRecordTextView, WarehouseMenuRegistry.MENU_PRODUCT_MOVE_RECORD);
+        applyProductFeature(checkInventoryCommonAllTextView, WarehouseMenuRegistry.MENU_PRODUCT_CHECK_ALL);
+        applyProductFeature(checkInventoryCommonAllNewTextView, WarehouseMenuRegistry.MENU_PRODUCT_CHECK_NEW);
+        applyProductFeature(departmentInTextView, WarehouseMenuRegistry.MENU_PRODUCT_DEPARTMENT_IN);
+        applyProductFeature(shipWorkNewTextView, WarehouseMenuRegistry.MENU_PRODUCT_SHIP_WORK_NEW);
+        applyProductFeature(shipWorkH5OaTextView, WarehouseMenuRegistry.MENU_PRODUCT_SHIP_WORK_H5OA);
+    }
+
+    private void applyProductFeature(TextView view, String featureCode) {
+        if (view == null) {
+            return;
+        }
+        boolean visible = MobileFeaturePermissionStore.isFeatureAllowed(
+                UserSingleton.get().getHRID(),
+                WarehouseMenuRegistry.MODULE_PRODUCT,
+                featureCode);
+        if (!visible) {
+            // 原页面自身设置为 GONE 的入口保持原状，只按权限隐藏。
+            view.setVisibility(View.GONE);
         }
     }
 }

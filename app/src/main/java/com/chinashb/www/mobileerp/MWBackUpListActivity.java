@@ -13,6 +13,7 @@ import android.widget.Button;
 import android.widget.ImageView;
 
 import com.chinashb.www.mobileerp.adapter.MWBackUpAdapter;
+import com.chinashb.www.mobileerp.basicobject.MpiWcBean;
 import com.chinashb.www.mobileerp.basicobject.WsResult;
 import com.chinashb.www.mobileerp.bean.IssueOutBackUpBean;
 import com.chinashb.www.mobileerp.bean.MWIssueItemOutParam;
@@ -23,6 +24,7 @@ import com.chinashb.www.mobileerp.utils.MWPrefKeys;
 import com.chinashb.www.mobileerp.utils.OnViewClickListener;
 import com.chinashb.www.mobileerp.utils.ToastUtil;
 import com.chinashb.www.mobileerp.warehouse.StockPartMoveActivity;
+import com.chinashb.www.mobileerp.warehouse.PlanDateReminderHelper;
 import com.chinashb.www.mobileerp.widget.CommAlertDialog;
 import com.chinashb.www.mobileerp.widget.CustomRecyclerView;
 import com.chinashb.www.mobileerp.widget.EmptyLayoutManageView;
@@ -64,6 +66,7 @@ public class MWBackUpListActivity extends BaseActivity {
     private int toBu_ID;
     private boolean isAllSelected = false;
     private long mpiwc_ID;
+    private MpiWcBean mpiWcBean;
     private MWBackUpAdapter adapter;
 //    private IssueOutBackUpBean backUpBean;
     private List<IssueOutBackUpBean> resultBeanList = new ArrayList<>();
@@ -84,6 +87,7 @@ public class MWBackUpListActivity extends BaseActivity {
         ButterKnife.bind(this);
 //        toBu_ID = getIntent().getIntExtra(IntentConstant.Intent_Extra_MY_Purchase_Order_Bu_ID, -1);
         mpiwc_ID = getIntent().getLongExtra(IntentConstant.Intent_Extra_backup_mpiwc_id, -1);
+        mpiWcBean = (MpiWcBean) getIntent().getSerializableExtra("mw");
         adapter = new MWBackUpAdapter();
         orderRecyclerView.setAdapter(adapter);
         adapter.setOnViewClickListener(new OnViewClickListener() {
@@ -254,11 +258,17 @@ public class MWBackUpListActivity extends BaseActivity {
             }
         }
 
+        PlanDateReminderHelper.confirmIfNeeded(
+                MWBackUpListActivity.this,
+                mpiWcBean,
+                () -> startBatchOut(selectedNormalList, fingerprint),
+                null);
+    }
+
+    private void startBatchOut(List<IssueOutBackUpBean> selectedNormalList, String fingerprint) {
         isBatchOutInFlight = true;
         executeAllButton.setEnabled(false);
         new BackupOUtBatchAsyncTask(selectedNormalList, fingerprint).execute();
-
-
     }
 
     private String buildBatchFingerprint(List<IssueOutBackUpBean> beans) {

@@ -603,6 +603,9 @@
             android:label="@string/title_activity_conversation_contacts" />
         <activity android:name=".PlanManagerActivity" />
         <activity android:name=".PlanShowListActivity" />
+        <activity android:name=".PlanManagerNewActivity" />
+        <activity android:name=".PlanShowListNewActivity" />
+        <activity android:name=".PlanItemDetailNewActivity" />
 
         <activity android:name=".PlanItemDetailActivity" />
 

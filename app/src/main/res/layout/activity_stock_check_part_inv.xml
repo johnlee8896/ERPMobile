@@ -136,7 +136,7 @@
             <LinearLayout
                 android:id="@+id/check_part_inv_original_data_layout"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="0dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
@@ -474,7 +474,7 @@
             <LinearLayout
                 android:id="@+id/check_part_inv_product_serarch_data_layout"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="0dp"
                 android:layout_weight="1"
                 android:visibility="gone"
                 android:orientation="vertical">
@@ -544,7 +544,7 @@
 
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_height="0dp"
                     android:layout_weight="1"
                     android:orientation="horizontal">
 

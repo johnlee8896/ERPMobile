@@ -322,11 +322,17 @@ public class StockOutMoreExtraActivity extends BaseActivity {
                         //物品条码
                         lastProcessedBarcode = result;
                         lastProcessedBarcodeTime = System.currentTimeMillis();
-                        isProcessingScan = true;
-                        scanstring = result;
-                        scanCodeList.add(result);
-                        GetIssueMoreExtraBoxAsyncTask task = new GetIssueMoreExtraBoxAsyncTask();
-                        task.execute();
+                        inputEditText.setText("");
+                        PlanDateReminderHelper.confirmIfNeeded(
+                                StockOutMoreExtraActivity.this,
+                                themw,
+                                () -> {
+                                    isProcessingScan = true;
+                                    scanstring = result;
+                                    scanCodeList.add(result);
+                                    new GetIssueMoreExtraBoxAsyncTask().execute();
+                                },
+                                () -> inputEditText.setText(""));
                     }
                 }
             }

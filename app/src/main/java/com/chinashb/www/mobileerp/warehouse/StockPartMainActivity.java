@@ -8,7 +8,9 @@ import android.support.design.widget.FloatingActionButton;
 import android.support.v7.widget.RecyclerView;
 import android.view.MenuItem;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -31,6 +33,8 @@ import com.chinashb.www.mobileerp.logistics.StockLogisticsInActivity;
 import com.chinashb.www.mobileerp.singleton.UserSingleton;
 import com.chinashb.www.mobileerp.talk.ShbTcpTest;
 import com.chinashb.www.mobileerp.utils.IntentConstant;
+import com.chinashb.www.mobileerp.utils.MobileFeaturePermissionStore;
+import com.chinashb.www.mobileerp.warehouse.menu.WarehouseMenuRegistry;
 import com.google.gson.JsonObject;
 
 import java.util.HashMap;
@@ -147,6 +151,7 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
         handleGetDepartment();
 
         handleGetBuAcAndInvTable();
+        applyMobileFeaturePermissions();
 
     }
 
@@ -486,6 +491,82 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
         } else {
             Intent intent = new Intent(StockPartMainActivity.this, StockReworkWCActivity.class);
             startActivity(intent);
+        }
+    }
+
+    /**
+     * codex by john 2026-11-21 - 按人员功能按钮结果隐藏零件仓菜单。
+     * 策略未启用或没有成功缓存时保持原菜单。
+     */
+    private void applyMobileFeaturePermissions() {
+        int hrId = UserSingleton.get().getHRID();
+        if (!MobileFeaturePermissionStore.isPolicyEnabled(hrId)) {
+            return;
+        }
+        applyPartFeature(scanToStockButton, WarehouseMenuRegistry.MENU_PART_STOCK_IN);
+        applyPartFeature(scanToStockWithDateButton, WarehouseMenuRegistry.MENU_PART_STOCK_IN_WITH_DATE);
+        applyPartFeature(productSupplyButton, WarehouseMenuRegistry.MENU_PART_PRODUCT_SUPPLY);
+        applyPartFeature(returnWCButton, WarehouseMenuRegistry.MENU_PART_REWORK_OUT);
+        applyPartFeature(moveStockAreaButton, WarehouseMenuRegistry.MENU_PART_MOVE);
+        applyPartFeature(freezeStockButton, WarehouseMenuRegistry.MENU_PART_FREEZE);
+        applyPartFeature(departMentInButton, WarehouseMenuRegistry.MENU_PART_DEPARTMENT_PICK);
+        applyPartFeature(completeProductButton, WarehouseMenuRegistry.MENU_PART_PRODUCT_QUERY);
+        applyPartFeature(partStockInButton, WarehouseMenuRegistry.MENU_PART_QUERY);
+        applyPartFeature(makingProductButton, WarehouseMenuRegistry.MENU_PART_WIP_CHECK);
+        applyPartFeature(partStockCheckButton, WarehouseMenuRegistry.MENU_PART_CHECK);
+        applyPartFeature(partStockCheckNewButton, WarehouseMenuRegistry.MENU_PART_CHECK_NEW);
+        applyPartFeature(selfProductButton, WarehouseMenuRegistry.MENU_PART_SELF_PRODUCT_CHECK);
+        applyPartFeature(lookQRButton, WarehouseMenuRegistry.MENU_PART_LOOK_QR);
+        applyPartFeature(workLineInButton, WarehouseMenuRegistry.MENU_PART_WORKLINE_PICK);
+        applyPartFeature(innerSaleOutButton, WarehouseMenuRegistry.MENU_PART_INNER_SALE_OUT);
+        applyPartFeature(buPlanGoodsButton, WarehouseMenuRegistry.MENU_PART_PLAN_GOODS);
+        applyPartFeature(supplierReturnGoodsButton, WarehouseMenuRegistry.MENU_PART_SUPPLIER_RETURN);
+        applyPartFeature(selfProductReturnGoodsButton, WarehouseMenuRegistry.MENU_PART_SELF_RETURN);
+        applyPartFeature(sendGoodsManageButton, WarehouseMenuRegistry.MENU_PART_SEND_GOODS);
+        applyPartFeature(logisticsReceiveButton, WarehouseMenuRegistry.MENU_PART_LOGISTICS_RECEIVE);
+        applyPartFeature(logisticsReceiveManageNewButton, WarehouseMenuRegistry.MENU_PART_LOGISTICS_RECEIVE_NEW);
+        applyPartFeature(packPackageButton, WarehouseMenuRegistry.MENU_PART_PACK);
+        applyPartFeature(unpackPackageButton, WarehouseMenuRegistry.MENU_PART_UNPACK);
+        applyPartFeature(photoCameraButton, WarehouseMenuRegistry.MENU_PART_PHOTO);
+        applyPartFeature(scanIstButton, WarehouseMenuRegistry.MENU_PART_SCAN_IST);
+        applyPartFeature(findMoveRecordButton, WarehouseMenuRegistry.MENU_PART_MOVE_RECORD);
+        applyPartFeature(partAllocateSameCompanyButton, WarehouseMenuRegistry.MENU_PART_ALLOCATE_INNER_COMPANY);
+        applyPartFeature(getPictureButton, WarehouseMenuRegistry.MENU_PART_GET_PICTURE);
+        applyPartFeature(pickGoodsButton, WarehouseMenuRegistry.MENU_PART_PICK_GOODS);
+        applyPartFeature(freezeRecordButton, WarehouseMenuRegistry.MENU_PART_FREEZE_RECORD);
+        applyPartFeature(getSendInfoButton, WarehouseMenuRegistry.MENU_PART_SEND_INFO);
+        applyPartFeature(stockInCompany29Button, WarehouseMenuRegistry.MENU_PART_COMPANY29);
+        applyPartFeature(logisticsIncomeCheckButton, WarehouseMenuRegistry.MENU_PART_LOGISTICS_INCOME_CHECK);
+        applyPartFeature(freezeFeedButton, WarehouseMenuRegistry.MENU_PART_FREEZE_FEED);
+        applyPartFeature(pendingWarehousePickingButton, WarehouseMenuRegistry.MENU_PART_PENDING_WAREHOUSE_PICKING);
+        applyPartFeature(itemUsageLineQueryButton, WarehouseMenuRegistry.MENU_PART_ITEM_USAGE_LINE_QUERY);
+    }
+
+    private void applyPartFeature(Button button, String featureCode) {
+        if (button == null) {
+            return;
+        }
+        boolean visible = MobileFeaturePermissionStore.isFeatureAllowed(
+                UserSingleton.get().getHRID(),
+                WarehouseMenuRegistry.MODULE_PART,
+                featureCode);
+        button.setVisibility(visible ? View.VISIBLE : View.GONE);
+
+        if (button.getParent() instanceof ViewGroup) {
+            ViewGroup row = (ViewGroup) button.getParent();
+            int buttonIndex = row.indexOfChild(button);
+            if (buttonIndex > 0 && row.getChildAt(buttonIndex - 1) instanceof ImageView) {
+                row.getChildAt(buttonIndex - 1).setVisibility(visible ? View.VISIBLE : View.GONE);
+            }
+            boolean rowHasVisibleButton = false;
+            for (int i = 0; i < row.getChildCount(); i++) {
+                View child = row.getChildAt(i);
+                if (child instanceof Button && child.getVisibility() == View.VISIBLE) {
+                    rowHasVisibleButton = true;
+                    break;
+                }
+            }
+            row.setVisibility(rowHasVisibleButton ? View.VISIBLE : View.GONE);
         }
     }
 }

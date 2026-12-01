@@ -84,11 +84,27 @@ public class CustomRecyclerView extends RecyclerView {
 
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
-        if (maxHeight != -1) {
-            int width = getDefaultSize(getWidth(), widthSpec);
-            int height = getDefaultSize(getHeight(), heightSpec);
-            height = Math.min(height, maxHeight);
-            setMeasuredDimension(width, height);
+        //2026-12-01 16:49 ----workbuddy by john 小屏弹窗列表超出屏幕：改为先按内容测量，再按最大高度裁剪
+        if (maxHeight > 0) {
+            int heightMode = MeasureSpec.getMode(heightSpec);
+            int heightSize = MeasureSpec.getSize(heightSpec);
+            if (heightMode == MeasureSpec.EXACTLY && heightSize <= maxHeight) {
+                //布局里已经指定了高度并且没超过最大高度，直接用布局的高度
+                super.onMeasure(widthSpec, heightSpec);
+                return;
+            }
+            //先按内容测量出实际需要的高度（内容少的时候不会撑满）
+            int contentHeightSpec;
+            if (heightMode == MeasureSpec.UNSPECIFIED) {
+                contentHeightSpec = MeasureSpec.makeMeasureSpec(Integer.MAX_VALUE >> 2, MeasureSpec.AT_MOST);
+            } else {
+                contentHeightSpec = MeasureSpec.makeMeasureSpec(heightSize, MeasureSpec.AT_MOST);
+            }
+            super.onMeasure(widthSpec, contentHeightSpec);
+            if (getMeasuredHeight() > maxHeight) {
+                //内容超过最大高度时，限制高度，剩下的内容靠滚动查看
+                super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(maxHeight, MeasureSpec.EXACTLY));
+            }
         } else {
             if (isExpanded) {
                 int measureSpec = MeasureSpec.makeMeasureSpec(Integer.MAX_VALUE >> 2,
@@ -99,6 +115,30 @@ public class CustomRecyclerView extends RecyclerView {
             }
         }
 
+    }
+
+    /***
+     * 设置最大高度（px），超过该高度时列表内部滚动
+     * 2026-12-01 16:49 ----workbuddy by john
+     */
+    public void setMaxHeight(int maxHeight) {
+        if (this.maxHeight != maxHeight) {
+            this.maxHeight = maxHeight;
+            requestLayout();
+        }
+    }
+
+    //2026-12-01 16:49 ----workbuddy by john
+    public int getMaxHeight() {
+        return maxHeight;
+    }
+
+    /***
+     * 最大高度为0或负数时表示不限制高度
+     * 2026-12-01 16:49 ----workbuddy by john
+     */
+    public void clearMaxHeight() {
+        setMaxHeight(-1);
     }
 
 

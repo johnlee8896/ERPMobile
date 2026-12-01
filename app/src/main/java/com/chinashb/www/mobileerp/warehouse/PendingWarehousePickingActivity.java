@@ -3,7 +3,6 @@ package com.chinashb.www.mobileerp.warehouse;
 import android.content.Intent;
 import android.os.AsyncTask;
 import android.os.Bundle;
-import android.support.annotation.NonNull;
 import android.text.TextUtils;
 import android.view.KeyEvent;
 import android.view.MenuItem;
@@ -18,8 +17,8 @@ import android.widget.Toast;
 import com.chinashb.www.mobileerp.BaseActivity;
 import com.chinashb.www.mobileerp.R;
 import com.chinashb.www.mobileerp.adapter.PendingWarehousePickingAdapter;
-import com.chinashb.www.mobileerp.bean.PendingWarehousePickingBean;
 import com.chinashb.www.mobileerp.basicobject.WsResult;
+import com.chinashb.www.mobileerp.bean.PendingWarehousePickingBean;
 import com.chinashb.www.mobileerp.funs.WebServiceUtil;
 import com.chinashb.www.mobileerp.singleton.UserSingleton;
 import com.chinashb.www.mobileerp.utils.AppUtil;
@@ -63,7 +62,8 @@ public class PendingWarehousePickingActivity extends BaseActivity implements Vie
         recyclerView = findViewById(R.id.rv_pending_warehouse_picking);
 
         adapter = new PendingWarehousePickingAdapter();
-        adapter.setOnItemClickListener(this::openStockInActivity);
+        //// TODO: 11/24/26 为防止误点操作，暂去掉点击列表直接进入扫描入库页面
+//        adapter.setOnItemClickListener(this::openStockInActivity);
         recyclerView.setAdapter(adapter);
 
         searchButton.setOnClickListener(this);

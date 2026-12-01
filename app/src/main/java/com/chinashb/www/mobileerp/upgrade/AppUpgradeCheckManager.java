@@ -289,10 +289,20 @@ public class AppUpgradeCheckManager {
     }
 
     private String getAccountNo() {
+        int hrId = UserSingleton.get().getHRID();
+        if (hrId > 0) {
+            String hrName = UserSingleton.get().getHRName();
+            return hrId + "+" + (TextUtils.isEmpty(hrName) ? "" : hrName);
+        }
+
         String accountNo = UserSingleton.get().getHRNO();
         if (TextUtils.isEmpty(accountNo)
                 && UserSingleton.get().getUserInfo() != null) {
             accountNo = UserSingleton.get().getUserInfo().getHrNum();
+        }
+        if (TextUtils.isEmpty(accountNo)
+                && UserSingleton.get().getUserAllInfoEntity() != null) {
+            accountNo = UserSingleton.get().getUserAllInfoEntity().getHRNO();
         }
         return TextUtils.isEmpty(accountNo) ? "" : accountNo;
     }

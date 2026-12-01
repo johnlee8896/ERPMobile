@@ -17,6 +17,7 @@ import com.chinashb.www.mobileerp.bean.CompanyBean;
 import com.chinashb.www.mobileerp.utils.AutoI18nUtil;
 import com.chinashb.www.mobileerp.utils.OnViewClickListener;
 import com.chinashb.www.mobileerp.utils.ScreenUtil;
+import com.chinashb.www.mobileerp.utils.UnitFormatUtil; //2026-12-01 16:49 ----workbuddy by john
 
 import java.util.ArrayList;
 import java.util.List;
@@ -43,29 +44,73 @@ public class CommonSelectInputDialog<T> extends BaseDialog {
     private String title;
     private boolean selectOnly;
     private boolean inputOnly;
+    //2026-12-01 16:49 ----workbuddy by john
+    private boolean recyclerGone;
 
     public CommonSelectInputDialog(@NonNull Context context) {
         super(context);
     }
 
+    //2026-12-01 16:49 ----workbuddy by john 只记录状态，统一在 applyVisibility() 里处理，避免 onCreate 前控件为 null 崩溃
     public CommonSelectInputDialog setSelectOnly(boolean selectOnly) {
         this.selectOnly = selectOnly;
-        if (selectOnly) {
-            remarkEditText.setVisibility(View.GONE);
-            buttonLayout.setVisibility(View.GONE);
-        }
+        applyVisibility();
         return this;
     }
 
-    public CommonSelectInputDialog setInputOnly(boolean inputOnly){
+    //2026-12-01 16:49 ----workbuddy by john
+    public CommonSelectInputDialog setInputOnly(boolean inputOnly) {
         this.inputOnly = inputOnly;
-        if (inputOnly){
-            recyclerView.setVisibility(View.GONE);
-            titleTextView.setVisibility(View.GONE);
-        }
+        applyVisibility();
         return this;
+    }
 
+    /***
+     * 根据 selectOnly / inputOnly / recyclerGone 的状态显示或隐藏对应的控件，
+     * 并重新计算列表可用的最大高度（小屏手机必需，否则弹窗会超出屏幕导致下面的内容看不到也滑不到）
+     * 2026-12-01 16:49 ----workbuddy by john
+     */
+    private void applyVisibility() {
+        //还没走到 onCreate 绑定控件时先只记录状态，等 onCreate 里再统一处理
+        if (remarkEditText == null || buttonLayout == null || recyclerView == null || titleTextView == null) {
+            return;
+        }
+        remarkEditText.setVisibility(selectOnly ? View.GONE : View.VISIBLE);
+        buttonLayout.setVisibility(selectOnly ? View.GONE : View.VISIBLE);
+        recyclerView.setVisibility((inputOnly || recyclerGone) ? View.GONE : View.VISIBLE);
+        titleTextView.setVisibility(inputOnly ? View.GONE : View.VISIBLE);
+        updateListMaxHeight();
+    }
 
+    /***
+     * 让弹窗整体高度不超过屏幕的 80%，列表超出部分在列表内部滚动，
+     * 避免小屏设备上列表底部的内容显示不全并且拉不到底
+     * 2026-12-01 16:49 ----workbuddy by john
+     */
+    private void updateListMaxHeight() {
+        if (recyclerView == null) {
+            return;
+        }
+        //2026-12-01 16:49 ----workbuddy by john 弹窗最多占屏幕高度的 80%
+        int maxDialogHeight = (int) (ScreenUtil.getScreenHeight() * 0.8f);
+
+        int fixedHeight = UnitFormatUtil.dp2px(10); //根布局的 paddingTop
+        if (remarkEditText != null && remarkEditText.getVisibility() == View.VISIBLE) {
+            fixedHeight += UnitFormatUtil.dp2px(45); //输入框高度
+        }
+        if (buttonLayout != null && buttonLayout.getVisibility() == View.VISIBLE) {
+            fixedHeight += UnitFormatUtil.dp2px(60); //按钮高度 50dp + 上间距 10dp
+        }
+        if (titleTextView != null && titleTextView.getVisibility() == View.VISIBLE) {
+            fixedHeight += UnitFormatUtil.dp2px(50); //标题高度
+        }
+
+        int listMaxHeight = maxDialogHeight - fixedHeight;
+        int minListHeight = UnitFormatUtil.dp2px(120); //最小也要能看到两三条，保证列表还能滑
+        if (listMaxHeight < minListHeight) {
+            listMaxHeight = minListHeight;
+        }
+        recyclerView.setMaxHeight(listMaxHeight);
     }
 
     @Override
@@ -78,6 +123,9 @@ public class CommonSelectInputDialog<T> extends BaseDialog {
         if (title != null) {
             titleTextView.setText(AutoI18nUtil.translate(getContext(), title));
         }
+        //处理控件的显示隐藏，并按屏幕高度限制列表的最大高度
+        //2026-12-01 16:49 ----workbuddy by john
+        applyVisibility();
         adapter = new SelectUseAdapter();
         recyclerView.setAdapter(adapter);
         setContentList();
@@ -110,8 +158,10 @@ public class CommonSelectInputDialog<T> extends BaseDialog {
         adapter.setData(list);
     }
 
-    public void setRecyclerViewGone(){
-        recyclerView.setVisibility(View.GONE);
+    //2026-12-01 16:49 ----workbuddy by john 改为记录状态后统一处理
+    public void setRecyclerViewGone() {
+        recyclerGone = true;
+        applyVisibility();
     }
 
     public void refreshCommonContentList(List<T> list){

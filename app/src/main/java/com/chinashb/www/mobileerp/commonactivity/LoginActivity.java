@@ -305,6 +305,7 @@ protected void onTextChangedSafe(CharSequence text) {
                     if (qrContent.length >= 4) {
                         userInfo.setHR_ID(Integer.parseInt(qrContent[2]));
                         userInfo.setHrNum(qrContent[4]);
+                        UserSingleton.get().setHRNO(userInfo.getHrNum());
                         GetHrNameAsyncTask task = new GetHrNameAsyncTask();
                         task.execute(qrContent[2]);
 //                SPSingleton.get().putString(SPDefine.SP_login_user_name, nameEditText.getText().toString());
@@ -435,12 +436,12 @@ protected void onTextChangedSafe(CharSequence text) {
 //                }
                 UserSingleton.get().setHRID(wsResult.getID().intValue());
                 UserSingleton.get().setHRName(nameEditText.getText().toString());
-//                if (!TextUtils.isEmpty(wsResult.getHR_NO())){
-//                    UserSingleton.get().setHRNO(wsResult.getHR_NO());
-//                }
-//                if (!TextUtils.isEmpty(wsResult.getHR_IDCardNO())){
-//                    UserSingleton.get().setHR_IDCardNO(wsResult.getHR_IDCardNO());
-//                }
+                if (!TextUtils.isEmpty(wsResult.getHR_NO())) {
+                    UserSingleton.get().setHRNO(wsResult.getHR_NO());
+                }
+                if (!TextUtils.isEmpty(wsResult.getHR_IDCardNO())) {
+                    UserSingleton.get().setHR_IDCardNO(wsResult.getHR_IDCardNO());
+                }
                 SPSingleton.get().putString(SPDefine.SP_login_user_name, nameEditText.getText().toString());
 
                 MobclickAgent.onEvent(LoginActivity.this, StringConstantUtil.Umeng_event_login);

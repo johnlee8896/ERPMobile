@@ -9,6 +9,7 @@ import com.chinashb.www.mobileerp.R;
 import com.chinashb.www.mobileerp.bean.BigAreaSumBean;
 import com.chinashb.www.mobileerp.utils.OnViewClickListener;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import butterknife.BindView;
@@ -74,7 +75,30 @@ public class BigAreaQtyAdapter extends BaseRecycleAdapter<BigAreaSumBean, BigAre
         public <T> void initUIData(T t) {
             BigAreaSumBean entity = (BigAreaSumBean) t;
             if (entity != null) {
-                areaTextView.setText(String.format("%S %S",entity.getLayoutName(),entity.getSumQty()));
+                areaTextView.setText(String.format(
+                        "%s 总库存:%s 冻结库存:%s",
+                        entity.getLayoutName(),
+                        trimTrailingZeros(entity.getSumQty()),
+                        trimTrailingZeros(entity.getFreezedQty())));
+            }
+        }
+
+        private String trimTrailingZeros(float value) {
+            try {
+                return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
+            } catch (Exception e) {
+                return String.valueOf(value);
+            }
+        }
+
+        private String trimTrailingZeros(String value) {
+            if (value == null || value.trim().isEmpty()) {
+                return "";
+            }
+            try {
+                return new BigDecimal(value.trim()).stripTrailingZeros().toPlainString();
+            } catch (Exception e) {
+                return value;
             }
         }
     }

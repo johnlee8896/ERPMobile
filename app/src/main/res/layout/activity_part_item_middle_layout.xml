@@ -11,16 +11,11 @@
         android:layout_height="50dp"
         app:app_title_text="查询结果" />
 
-    <android.support.v4.widget.NestedScrollView
-        xmlns:app="http://schemas.android.com/apk/res-auto"
+    <com.chinashb.www.mobileerp.widget.CustomRecyclerView
+        android:id="@+id/part_middle_item_list"
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
-
-        <LinearLayout
-            android:id="@+id/part_middle_item_layout"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:orientation="vertical"></LinearLayout>
-    </android.support.v4.widget.NestedScrollView><!--<com.chinashb.www.mobileerp.widget.CustomRecyclerView--><!--android:layout_width=""--><!--android:layout_height=""></com.chinashb.www.mobileerp.widget.CustomRecyclerView>-->
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        app:app_layout_style="list_vertical" />
 </LinearLayout>
 

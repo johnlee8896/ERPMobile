@@ -264,6 +264,7 @@ public class NewLogisticsManageActivity extends BaseActivity {
             clearInputAndFocus();
             return;
         }
+        clearInputAndFocus();
 
         if (currentMode == Mode.ACCEPT_MANIFEST) {
             isParsingScan = true;
@@ -608,6 +609,12 @@ public class NewLogisticsManageActivity extends BaseActivity {
             }
             JsonObject item = items.get(i).getAsJsonObject();
             String itemId = getPrimitive(item, "Item_ID");
+            String itemCode = firstNonEmpty(
+                    getPrimitive(item, "KisCode"),
+                    getPrimitive(item, "Item_Code"),
+                    getPrimitive(item, "ItemCode"),
+                    getPrimitive(item, "物料编码"),
+                    getPrimitive(item, "Item"));
             String name = firstNonEmpty(
                     getPrimitive(item, "名称"),
                     getPrimitive(item, "ItemName"),
@@ -631,6 +638,9 @@ public class NewLogisticsManageActivity extends BaseActivity {
                     getPrimitive(item, "DeliveryDate")));
 
             String title = "ITEM-ID " + (TextUtils.isEmpty(itemId) ? "-" : itemId);
+            if (!TextUtils.isEmpty(itemCode)) {
+                title += "  型号 " + itemCode;
+            }
             if (!TextUtils.isEmpty(name)) {
                 title += "  " + name;
             }

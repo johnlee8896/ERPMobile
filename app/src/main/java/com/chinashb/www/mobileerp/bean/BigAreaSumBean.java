@@ -15,12 +15,15 @@ public class BigAreaSumBean implements Parcelable {
     @SerializedName("SumQty") private float sumQty;
     @SerializedName("ISL_ID") private int ISL_ID;
     @SerializedName("LayOut_Name") private String layoutName;
+    @SerializedName("FreezedQty") private String freezedQty;
+
 
     protected BigAreaSumBean(Parcel in) {
         itemID = in.readInt();
         sumQty = in.readFloat();
         ISL_ID = in.readInt();
         layoutName = in.readString();
+        freezedQty = in.readString();
     }
 
     @Override
@@ -29,6 +32,7 @@ public class BigAreaSumBean implements Parcelable {
         dest.writeFloat(sumQty);
         dest.writeInt(ISL_ID);
         dest.writeString(layoutName);
+        dest.writeString(freezedQty);
     }
 
     @Override
@@ -81,6 +85,15 @@ public class BigAreaSumBean implements Parcelable {
 
     public BigAreaSumBean setLayoutName(String layoutName) {
         this.layoutName = layoutName;
+        return this;
+    }
+
+    public String getFreezedQty() {
+        return freezedQty;
+    }
+
+    public BigAreaSumBean setFreezedQty(String freezedQty) {
+        this.freezedQty = freezedQty;
         return this;
     }
 }

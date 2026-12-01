@@ -21,8 +21,10 @@ import com.chinashb.www.mobileerp.R;
 import com.chinashb.www.mobileerp.basicobject.WsResult;
 import com.chinashb.www.mobileerp.commonactivity.LoginActivity;
 import com.chinashb.www.mobileerp.permission.PermissionsUtil;
+import com.chinashb.www.mobileerp.singleton.UserSingleton;
 import com.chinashb.www.mobileerp.utils.AutoI18nUtil;
 import com.chinashb.www.mobileerp.utils.FailureCaptureUtil;
+import com.chinashb.www.mobileerp.utils.MobileFeaturePermissionStore;
 import com.chinashb.www.mobileerp.utils.PermissionGroupDefine;
 import com.google.gson.JsonObject;
 
@@ -56,6 +58,7 @@ public class CommonUtil {
 //    }
 
     public static void doLogout(Activity activity){
+        MobileFeaturePermissionStore.clear(UserSingleton.get().getHRID());
         Intent intent = new Intent();
         intent.setClass(activity, LoginActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);

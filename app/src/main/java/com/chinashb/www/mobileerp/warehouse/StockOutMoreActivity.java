@@ -188,6 +188,7 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
 //            task.execute();
             Intent intent1 = new Intent(StockOutMoreActivity.this, MWBackUpListActivity.class);
             intent1.putExtra(IntentConstant.Intent_Extra_backup_mpiwc_id,mpiWcBean.getMPIWC_ID());
+            intent1.putExtra("mw", mpiWcBean);
             startActivity(intent1);
         });
 
@@ -359,10 +360,16 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
                         //物品条码
                         lastProcessedBarcode = content;
                         lastProcessedBarcodeTime = System.currentTimeMillis();
-                        scanedString = content;
-                        isProcessingScan = true;
-                        GetIssueMoreBoxAsyncTask task = new GetIssueMoreBoxAsyncTask();
-                        task.execute();
+                        inputEditText.setText("");
+                        PlanDateReminderHelper.confirmIfNeeded(
+                                StockOutMoreActivity.this,
+                                mpiWcBean,
+                                () -> {
+                                    scanedString = content;
+                                    isProcessingScan = true;
+                                    new GetIssueMoreBoxAsyncTask().execute();
+                                },
+                                () -> inputEditText.setText(""));
                     }
                 }
             }

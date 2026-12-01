@@ -629,17 +629,18 @@ protected void onTextChangedSafe(CharSequence text) {
             //tv.setText(fahren + "∞ F");
             if (scanBoxItemEntity != null) {
                 if (!scanBoxItemEntity.getResult()) {
-                    Toast.makeText(StockInActivity.this, scanBoxItemEntity.getErrorInfo(), Toast.LENGTH_LONG).show();
+                    // codex by john 2026-11-30 - 恢复失败提示的 warning 图标，马来同事可凭图标识别。
+                    CommonUtil.ShowToast(StockInActivity.this, scanBoxItemEntity.getErrorInfo(), R.mipmap.warning);
                 } else if (scanBoxItemEntity.getCompany_ID() != 0
                         && scanBoxItemEntity.getCompany_ID() != UserSingleton.get().getUserInfo().getCompany_ID()) {
                     Message message = new Message();
                     message.what = 0;
                     handler.sendMessage(message);
                 } else if (is_box_existed(scanBoxItemEntity)) {
-                    Toast.makeText(StockInActivity.this, "该包装已经在装载列表中", Toast.LENGTH_LONG).show();
+                    CommonUtil.ShowToast(StockInActivity.this, "该包装已经在装载列表中", R.mipmap.warning);
                 } else if (launchedFromPendingPicking
                         && scanBoxItemEntity.getDIII_ID() != expectedPendingDiiiId) {
-                    Toast.makeText(StockInActivity.this, "扫码结果与所选来料明细不符", Toast.LENGTH_LONG).show();
+                    CommonUtil.ShowToast(StockInActivity.this, "扫码结果与所选来料明细不符", R.mipmap.warning);
                 } else {
                     if (isOpenSuggestStock) {
                         Message message = new Message();

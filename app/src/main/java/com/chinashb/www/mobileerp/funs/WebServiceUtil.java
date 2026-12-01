@@ -6139,6 +6139,56 @@ public class WebServiceUtil {
         return callCheckInventoryV3("op_CheckInventory_VoidV3_New", queryJson);
     }
 
+    /**
+     * codex by john 2026-11-28 - 成品仓 V3 选择仓库
+     */
+    public static WsResult op_CheckInventory_ProductWarehousesV3_New(String queryJson) {
+        return callCheckInventoryV3("op_CheckInventory_ProductWarehousesV3_New", queryJson);
+    }
+
+    /**
+     * codex by john 2026-11-28 - 计划管理登录字段加密，结果只放在本次进程内存。
+     */
+    public static String encryptPlanLoginValue(String value) {
+        if (TextUtils.isEmpty(value)) {
+            return "";
+        }
+        try {
+            return EncryptDecryptUtil.encryptToBase64(value, key);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /**
+     * codex by john 2026-11-28 - 新版计划管理查询。
+     */
+    public static WsResult opAndroidPlanManageQuery(
+            String encryptedHrName, String encryptedPw, String queryJson) {
+        return callAndroidPlanManage("op_Android_PlanManage_Query",
+                encryptedHrName, encryptedPw, queryJson);
+    }
+
+    /**
+     * codex by john 2026-11-28 - 新版计划管理动作，当前仅保存本人备注。
+     */
+    public static WsResult opAndroidPlanManageAction(
+            String encryptedHrName, String encryptedPw, String queryJson) {
+        return callAndroidPlanManage("op_Android_PlanManage_Action",
+                encryptedHrName, encryptedPw, queryJson);
+    }
+
+    private static WsResult callAndroidPlanManage(
+            String webMethodName, String encryptedHrName,
+            String encryptedPw, String queryJson) {
+        ArrayList<PropertyInfo> propertyInfos = new ArrayList<>();
+        AddPropertyInfo(propertyInfos, "HR_Name", safeValue(encryptedHrName));
+        AddPropertyInfo(propertyInfos, "PW", safeValue(encryptedPw));
+        AddPropertyInfo(propertyInfos, "QueryJson", safeValue(queryJson));
+        SoapSerializationEnvelope envelope = invokeSupplierWS(propertyInfos, webMethodName);
+        return parseWebAnswer(envelope);
+    }
+
     public static WsResult op_Commit_Stock_Result_V3(String Exer_Name, int CI_ID, String X,
                                                      Long Ist_ID, Long Sub_Ist_ID, Long SMT_ID, Long SMM_ID, Long SMLI_ID,
                                                      String Qty, String N, String PN, String DQ, String remark) {
@@ -6915,8 +6965,12 @@ public class WebServiceUtil {
                         result.setErrorInfo(obj2.getProperty("ErrorInfo").toString());
                     } else {
                         result.setID(Long.parseLong(obj2.getProperty("ID").toString()));
-//                    result.setHR_NO(obj2.getProperty("HR_NO").toString());
-//                    result.setHR_IDCardNO(obj2.getProperty("HR_IDCard_NO").toString());
+                        if (obj2.getProperty("HR_NO") != null) {
+                            result.setHR_NO(obj2.getProperty("HR_NO").toString());
+                        }
+                        if (obj2.getProperty("HR_IDCard_NO") != null) {
+                            result.setHR_IDCardNO(obj2.getProperty("HR_IDCard_NO").toString());
+                        }
                     }
                 }
 
@@ -6986,8 +7040,12 @@ public class WebServiceUtil {
                         result.setErrorInfo(obj2.getProperty("ErrorInfo").toString());
                     } else {
                         result.setID(Long.parseLong(obj2.getProperty("ID").toString()));
-//                    result.setHR_NO(obj2.getProperty("HR_NO").toString());
-//                    result.setHR_IDCardNO(obj2.getProperty("HR_IDCard_NO").toString());
+                        if (obj2.getProperty("HR_NO") != null) {
+                            result.setHR_NO(obj2.getProperty("HR_NO").toString());
+                        }
+                        if (obj2.getProperty("HR_IDCard_NO") != null) {
+                            result.setHR_IDCardNO(obj2.getProperty("HR_IDCard_NO").toString());
+                        }
                     }
                 }
 
@@ -9030,5 +9088,34 @@ public class WebServiceUtil {
 
     public static WsResult op_Check_DeliveryOrder(String code) {
         return null;
+    }
+
+    /**
+     * codex by john 2026-11-21 - 冻结小箱批量放行/撤销
+     */
+    public static WsResult op_MW_Frozen_Small_Box_Issue_Allow_Batch(
+            int Bu_ID, long MW_ID, int HR_ID,
+            String ScanCodesJson, String ActionType, String Reason) {
+        String webMethodName = "op_MW_Frozen_Small_Box_Issue_Allow_Batch";
+        ArrayList<PropertyInfo> propertyInfoList = new ArrayList<>();
+        AddPropertyInfo(propertyInfoList, "Bu_ID", Bu_ID);
+        AddPropertyInfo(propertyInfoList, "MW_ID", MW_ID);
+        AddPropertyInfo(propertyInfoList, "HR_ID", HR_ID);
+        AddPropertyInfo(propertyInfoList, "ScanCodesJson", safeValue(ScanCodesJson));
+        AddPropertyInfo(propertyInfoList, "ActionType", safeValue(ActionType));
+        AddPropertyInfo(propertyInfoList, "Reason", safeValue(Reason));
+        SoapSerializationEnvelope envelope = invokeSupplierWS(propertyInfoList, webMethodName);
+        return parseWebAnswer(envelope);
+    }
+
+    /**
+     * codex by john 2026-11-21 - 按人员获取移动端功能按钮
+     */
+    public static WsResult op_Get_Mobile_Feature_Menu(int HR_ID) {
+        String webMethodName = "op_Get_Mobile_Feature_Menu";
+        ArrayList<PropertyInfo> propertyInfoList = new ArrayList<>();
+        AddPropertyInfo(propertyInfoList, "HR_ID", HR_ID);
+        SoapSerializationEnvelope envelope = invokeSupplierWS(propertyInfoList, webMethodName);
+        return parseWebAnswer(envelope);
     }
 }

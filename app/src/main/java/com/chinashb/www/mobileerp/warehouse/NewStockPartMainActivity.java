@@ -3,9 +3,7 @@ package com.chinashb.www.mobileerp.warehouse;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.graphics.Bitmap;
-import android.os.AsyncTask;
 import android.os.Bundle;
-import android.text.TextUtils;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.TextView;
@@ -22,16 +20,15 @@ import com.chinashb.www.mobileerp.SendGoodsManagerActivity;
 import com.chinashb.www.mobileerp.SupplierOrSelfReturnActivity;
 import com.chinashb.www.mobileerp.basicobject.QueryAsyncTask;
 import com.chinashb.www.mobileerp.basicobject.UserInfoEntity;
-import com.chinashb.www.mobileerp.bean.WarehouseMenuPermissionBean;
 import com.chinashb.www.mobileerp.funs.CommonUtil;
 import com.chinashb.www.mobileerp.funs.OnLoadDataListener;
-import com.chinashb.www.mobileerp.funs.WebServiceUtil;
 import com.chinashb.www.mobileerp.logistics.StockLogisticsInActivity;
 import com.chinashb.www.mobileerp.shipment.NewAllShipmentAccountDeliveryManagement;
 import com.chinashb.www.mobileerp.singleton.UserSingleton;
 import com.chinashb.www.mobileerp.talk.ShbTcpTest;
 import com.chinashb.www.mobileerp.utils.AutoI18nUtil;
 import com.chinashb.www.mobileerp.utils.IntentConstant;
+import com.chinashb.www.mobileerp.utils.MobileFeaturePermissionStore;
 import com.chinashb.www.mobileerp.utils.ToastUtil;
 import com.chinashb.www.mobileerp.warehouse.menu.WarehouseMenuAdapter;
 import com.chinashb.www.mobileerp.warehouse.menu.WarehouseMenuItem;
@@ -41,9 +38,7 @@ import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 import butterknife.BindView;
 import butterknife.ButterKnife;
@@ -67,7 +62,6 @@ public class NewStockPartMainActivity extends BaseActivity implements WarehouseM
 
     private final List<WarehouseMenuItem> allPartMenuItems = new ArrayList<>();
     private final List<WarehouseMenuItem> visiblePartMenuItems = new ArrayList<>();
-    private final Map<String, WarehouseMenuPermissionBean> permissionMap = new LinkedHashMap<>();
 
     private WarehouseMenuAdapter adapter;
     private UserInfoEntity userInfo;
@@ -88,8 +82,7 @@ public class NewStockPartMainActivity extends BaseActivity implements WarehouseM
         bindHeader();
         handleGetDepartment();
         handleGetBuAcAndInvTable();
-        applyVisibleMenus(allPartMenuItems, false);
-        new LoadWarehouseMenuPermissionTask().execute();
+        applyVisibleMenus(filterMenusByPermission(allPartMenuItems), true);
     }
 
     @Override
@@ -294,54 +287,18 @@ public class NewStockPartMainActivity extends BaseActivity implements WarehouseM
     }
 
     private List<WarehouseMenuItem> filterMenusByPermission(List<WarehouseMenuItem> sourceList) {
-        if (permissionMap.isEmpty()) {
+        int hrId = UserSingleton.get().getHRID();
+        if (!MobileFeaturePermissionStore.isPolicyEnabled(hrId)) {
             return sourceList;
         }
 
         List<WarehouseMenuItem> resultList = new ArrayList<>();
         for (WarehouseMenuItem item : sourceList) {
-            WarehouseMenuPermissionBean bean = permissionMap.get(buildPermissionKey(item.getModuleCode(), item.getMenuCode()));
-            // 默认全权限：接口只对明确返回 Permit=false 的菜单做隐藏
-            if (bean == null || bean.isPermit()) {
+            if (MobileFeaturePermissionStore.isFeatureAllowed(
+                    hrId, item.getModuleCode(), item.getMenuCode())) {
                 resultList.add(item);
             }
         }
         return resultList;
-    }
-
-    private String buildPermissionKey(String moduleCode, String menuCode) {
-        return moduleCode + "#" + menuCode;
-    }
-
-    private class LoadWarehouseMenuPermissionTask extends AsyncTask<String, Void, List<WarehouseMenuPermissionBean>> {
-        @Override
-        protected List<WarehouseMenuPermissionBean> doInBackground(String... strings) {
-            return WebServiceUtil.getWarehouseMenuPermissionList(
-                    WebServiceUtil.buildWarehouseMenuPermissionSql(
-                            UserSingleton.get().getHRID(),
-                            WarehouseMenuRegistry.MODULE_PART
-                    )
-            );
-        }
-
-        @Override
-        protected void onPostExecute(List<WarehouseMenuPermissionBean> beanList) {
-            permissionMap.clear();
-            if (beanList != null) {
-                for (WarehouseMenuPermissionBean bean : beanList) {
-                    if (bean == null || TextUtils.isEmpty(bean.getMenuCode())) {
-                        continue;
-                    }
-                    permissionMap.put(buildPermissionKey(bean.getModuleCode(), bean.getMenuCode()), bean);
-                }
-            }
-
-            if (permissionMap.isEmpty()) {
-                applyVisibleMenus(allPartMenuItems, true);
-                return;
-            }
-
-            applyVisibleMenus(filterMenusByPermission(allPartMenuItems), true);
-        }
     }
 }

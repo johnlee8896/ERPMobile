@@ -39,6 +39,7 @@ public class PendingWarehousePickingAdapter
     public class PickingViewHolder extends BaseViewHolder {
         @BindView(R.id.pending_picking_location_text) TextView locationTextView;
         @BindView(R.id.pending_picking_shortage_text) TextView shortageTextView;
+        @BindView(R.id.pending_picking_item_id_text) TextView itemIdTextView;
         @BindView(R.id.pending_picking_item_text) TextView itemTextView;
         @BindView(R.id.pending_picking_spec_lot_text) TextView specLotTextView;
         @BindView(R.id.pending_picking_supplier_text) TextView supplierTextView;
@@ -58,6 +59,8 @@ public class PendingWarehousePickingAdapter
             String location = bean.getDisplayLocation();
             locationTextView.setText(TextUtils.isEmpty(location) ? "未指定储位" : location);
             bindShortage(bean);
+            // codex by john 2026-11-23 - 待入库列表显示物料内部 ID
+            itemIdTextView.setText("Item_ID:" + bean.getItemId());
             itemTextView.setText(bean.getItemCode() + "  " + bean.getItemName());
 
             StringBuilder specLot = new StringBuilder();

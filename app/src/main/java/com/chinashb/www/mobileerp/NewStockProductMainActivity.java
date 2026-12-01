@@ -1,19 +1,16 @@
 package com.chinashb.www.mobileerp;
 
 import android.content.Intent;
-import android.os.AsyncTask;
 import android.os.Bundle;
 import android.support.annotation.Nullable;
-import android.text.TextUtils;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.chinashb.www.mobileerp.bean.WarehouseMenuPermissionBean;
-import com.chinashb.www.mobileerp.funs.WebServiceUtil;
 import com.chinashb.www.mobileerp.singleton.UserSingleton;
 import com.chinashb.www.mobileerp.utils.AutoI18nUtil;
+import com.chinashb.www.mobileerp.utils.MobileFeaturePermissionStore;
 import com.chinashb.www.mobileerp.warehouse.BuWarehouseAccountOutActivity;
 import com.chinashb.www.mobileerp.warehouse.BuWarehouseAccountTailInActivity;
 import com.chinashb.www.mobileerp.warehouse.ScanIstFindProductActivity;
@@ -23,9 +20,7 @@ import com.chinashb.www.mobileerp.warehouse.menu.WarehouseMenuRegistry;
 import com.chinashb.www.mobileerp.widget.CustomRecyclerView;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 import butterknife.BindView;
 import butterknife.ButterKnife;
@@ -48,7 +43,6 @@ public class NewStockProductMainActivity extends BaseActivity implements Warehou
 
     private final List<WarehouseMenuItem> allProductMenuItems = new ArrayList<>();
     private final List<WarehouseMenuItem> visibleProductMenuItems = new ArrayList<>();
-    private final Map<String, WarehouseMenuPermissionBean> permissionMap = new LinkedHashMap<>();
 
     private WarehouseMenuAdapter adapter;
     private boolean permissionLoaded;
@@ -63,8 +57,7 @@ public class NewStockProductMainActivity extends BaseActivity implements Warehou
         initRecyclerView();
         setHomeButton();
         bindHeader();
-        applyVisibleMenus(allProductMenuItems, false);
-        new LoadWarehouseMenuPermissionTask().execute();
+        applyVisibleMenus(filterMenusByPermission(allProductMenuItems), true);
     }
 
     private void initRecyclerView() {
@@ -164,54 +157,18 @@ public class NewStockProductMainActivity extends BaseActivity implements Warehou
     }
 
     private List<WarehouseMenuItem> filterMenusByPermission(List<WarehouseMenuItem> sourceList) {
-        if (permissionMap.isEmpty()) {
+        int hrId = UserSingleton.get().getHRID();
+        if (!MobileFeaturePermissionStore.isPolicyEnabled(hrId)) {
             return sourceList;
         }
 
         List<WarehouseMenuItem> resultList = new ArrayList<>();
         for (WarehouseMenuItem item : sourceList) {
-            WarehouseMenuPermissionBean bean = permissionMap.get(buildPermissionKey(item.getModuleCode(), item.getMenuCode()));
-            // 默认全权限：接口只对明确返回 Permit=false 的菜单做隐藏
-            if (bean == null || bean.isPermit()) {
+            if (MobileFeaturePermissionStore.isFeatureAllowed(
+                    hrId, item.getModuleCode(), item.getMenuCode())) {
                 resultList.add(item);
             }
         }
         return resultList;
-    }
-
-    private String buildPermissionKey(String moduleCode, String menuCode) {
-        return moduleCode + "#" + menuCode;
-    }
-
-    private class LoadWarehouseMenuPermissionTask extends AsyncTask<String, Void, List<WarehouseMenuPermissionBean>> {
-        @Override
-        protected List<WarehouseMenuPermissionBean> doInBackground(String... strings) {
-            return WebServiceUtil.getWarehouseMenuPermissionList(
-                    WebServiceUtil.buildWarehouseMenuPermissionSql(
-                            UserSingleton.get().getHRID(),
-                            WarehouseMenuRegistry.MODULE_PRODUCT
-                    )
-            );
-        }
-
-        @Override
-        protected void onPostExecute(List<WarehouseMenuPermissionBean> beanList) {
-            permissionMap.clear();
-            if (beanList != null) {
-                for (WarehouseMenuPermissionBean bean : beanList) {
-                    if (bean == null || TextUtils.isEmpty(bean.getMenuCode())) {
-                        continue;
-                    }
-                    permissionMap.put(buildPermissionKey(bean.getModuleCode(), bean.getMenuCode()), bean);
-                }
-            }
-
-            if (permissionMap.isEmpty()) {
-                applyVisibleMenus(allProductMenuItems, true);
-                return;
-            }
-
-            applyVisibleMenus(filterMenusByPermission(allProductMenuItems), true);
-        }
     }
 }

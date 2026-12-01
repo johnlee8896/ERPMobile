@@ -27,6 +27,7 @@ public class WarehouseMenuRegistry {
     public static final String MENU_PART_QUERY = "PART_QUERY";
     public static final String MENU_PART_WIP_CHECK = "PART_WIP_CHECK";
     public static final String MENU_PART_CHECK = "PART_CHECK";
+    public static final String MENU_PART_CHECK_NEW = "PART_CHECK_NEW";
     public static final String MENU_PART_SELF_PRODUCT_CHECK = "PART_SELF_PRODUCT_CHECK";
     public static final String MENU_PART_LOOK_QR = "PART_LOOK_QR";
     public static final String MENU_PART_WORKLINE_PICK = "PART_WORKLINE_PICK";
@@ -36,6 +37,7 @@ public class WarehouseMenuRegistry {
     public static final String MENU_PART_SELF_RETURN = "PART_SELF_RETURN";
     public static final String MENU_PART_SEND_GOODS = "PART_SEND_GOODS";
     public static final String MENU_PART_LOGISTICS_RECEIVE = "PART_LOGISTICS_RECEIVE";
+    public static final String MENU_PART_LOGISTICS_RECEIVE_NEW = "PART_LOGISTICS_RECEIVE_NEW";
     public static final String MENU_PART_PACK = "PART_PACK";
     public static final String MENU_PART_UNPACK = "PART_UNPACK";
     public static final String MENU_PART_PHOTO = "PART_PHOTO";
@@ -48,6 +50,10 @@ public class WarehouseMenuRegistry {
     public static final String MENU_PART_SEND_INFO = "PART_SEND_INFO";
     public static final String MENU_PART_COMPANY29 = "PART_COMPANY29";
     public static final String MENU_PART_SHIPMENT = "PART_SHIPMENT";
+    public static final String MENU_PART_LOGISTICS_INCOME_CHECK = "PART_LOGISTICS_INCOME_CHECK";
+    public static final String MENU_PART_FREEZE_FEED = "PART_FREEZE_FEED";
+    public static final String MENU_PART_PENDING_WAREHOUSE_PICKING = "PART_PENDING_WAREHOUSE_PICKING";
+    public static final String MENU_PART_ITEM_USAGE_LINE_QUERY = "PART_ITEM_USAGE_LINE_QUERY";
 
     public static final String MENU_PRODUCT_SALE_OUT = "PRODUCT_SALE_OUT";
     public static final String MENU_PRODUCT_SALE_OUT_PALLET = "PRODUCT_SALE_OUT_PALLET";
@@ -61,6 +67,10 @@ public class WarehouseMenuRegistry {
     public static final String MENU_PRODUCT_REWORK_PALLET = "PRODUCT_REWORK_PALLET";
     public static final String MENU_PRODUCT_MOVE_RECORD = "PRODUCT_MOVE_RECORD";
     public static final String MENU_PRODUCT_CHECK_ALL = "PRODUCT_CHECK_ALL";
+    public static final String MENU_PRODUCT_CHECK_NEW = "PRODUCT_CHECK_NEW";
+    public static final String MENU_PRODUCT_DEPARTMENT_IN = "PRODUCT_DEPARTMENT_IN";
+    public static final String MENU_PRODUCT_SHIP_WORK_NEW = "PRODUCT_SHIP_WORK_NEW";
+    public static final String MENU_PRODUCT_SHIP_WORK_H5OA = "PRODUCT_SHIP_WORK_H5OA";
 
     public static List<WarehouseMenuItem> getPartMenuItems() {
         List<WarehouseMenuItem> list = new ArrayList<>();

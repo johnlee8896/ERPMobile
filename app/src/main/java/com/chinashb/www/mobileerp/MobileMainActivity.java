@@ -14,6 +14,7 @@ import android.os.AsyncTask;
 import android.os.Build;
 import android.os.Bundle;
 import android.support.annotation.RequiresApi;
+import android.text.TextUtils;
 import android.util.Log;
 import android.view.View;
 import android.widget.ImageView;
@@ -23,6 +24,7 @@ import android.widget.Toast;
 import com.chinashb.www.mobileerp.basicobject.UserInfoEntity;
 import com.chinashb.www.mobileerp.basicobject.WsResult;
 import com.chinashb.www.mobileerp.bean.BUItemBean;
+import com.chinashb.www.mobileerp.bean.MobileFeatureMenuBean;
 import com.chinashb.www.mobileerp.bean.StockPermittedBean;
 import com.chinashb.www.mobileerp.bucompanydelivery.NewPartBuCompanyDeliverySystemActivity;
 import com.chinashb.www.mobileerp.commonactivity.CommonSelectItemActivity;
@@ -36,7 +38,9 @@ import com.chinashb.www.mobileerp.talk.MessageManageActivity;
 import com.chinashb.www.mobileerp.task.TaskCreateSimpleActivity;
 import com.chinashb.www.mobileerp.task.TasksActivity;
 import com.chinashb.www.mobileerp.utils.IntentConstant;
+import com.chinashb.www.mobileerp.utils.JsonUtil;
 import com.chinashb.www.mobileerp.utils.MWPrefKeys;
+import com.chinashb.www.mobileerp.utils.MobileFeaturePermissionStore;
 import com.chinashb.www.mobileerp.utils.LanguageHelper;
 import com.chinashb.www.mobileerp.utils.StringConstantUtil;
 import com.chinashb.www.mobileerp.utils.ToastUtil;
@@ -69,6 +73,7 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
     private TextView attendanceTextView;
     private TextView taskTextView;
     private TextView planTextView;
+    private TextView planNewTextView;
     private TextView switchBUTextView;
     private TextView userNameTextView;
     private TextView nucleinTextView;
@@ -83,6 +88,7 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
 
     private NetWorkReceiver netWorkReceiver;
     private boolean isFromNamePwdCheck = false;
+    private boolean mobileFeatureMenuLoadStarted;
 
     /**
      * 获取当前app version code
@@ -146,6 +152,7 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
         } else {
             userNameTextView.setText((UserSingleton.get().getUserInfo() != null ? UserSingleton.get().getUserInfo().getBu_Name() : ""
             ) + ":" + UserSingleton.get().getHRName());
+            loadMobileFeatureMenuIfLoggedIn();
         }
 
         GetStockPermittedListAsyncTask permittedListAsyncTask = new GetStockPermittedListAsyncTask();
@@ -216,6 +223,46 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
         }
     }
 
+    /**
+     * codex by john 2026-11-21 - 登录后静默拉取人员功能按钮名单。
+     * 失败时不清除缓存，页面会继续使用上一次成功结果或默认菜单。
+     */
+    private void loadMobileFeatureMenuIfLoggedIn() {
+        if (mobileFeatureMenuLoadStarted || !UserSingleton.get().hasLogin()) {
+            return;
+        }
+        mobileFeatureMenuLoadStarted = true;
+        new MobileFeatureMenuAsyncTask().execute();
+    }
+
+    private class MobileFeatureMenuAsyncTask extends AsyncTask<Void, Void, MobileFeatureMenuBean> {
+        @Override
+        protected MobileFeatureMenuBean doInBackground(Void... voids) {
+            WsResult result = WebServiceUtil.op_Get_Mobile_Feature_Menu(
+                    UserSingleton.get().getHRID());
+            if (result == null || !result.getResult() || TextUtils.isEmpty(result.getInfo())) {
+                return null;
+            }
+            try {
+                return JsonUtil.parseJsonToObject(result.getInfo(), MobileFeatureMenuBean.class);
+            } catch (Exception e) {
+                Log.e("MobileFeatureMenu", "解析人员功能按钮失败", e);
+                return null;
+            }
+        }
+
+        @Override
+        protected void onPostExecute(MobileFeatureMenuBean menu) {
+            if (menu == null || menu.getHrId() != UserSingleton.get().getHRID()) {
+                return;
+            }
+            MobileFeaturePermissionStore.save(menu.getHrId(), menu);
+            if (!TextUtils.isEmpty(menu.getSyncMessage())) {
+                Log.i("MobileFeatureMenu", menu.getSyncMessage());
+            }
+        }
+    }
+
     private void initVersion() {
         versionTextView.setText(getString(R.string.system_version_format, getAppVersionName(MobileMainActivity.this)));
     }
@@ -230,6 +277,7 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
         conversationTextView = (TextView) findViewById(R.id.main_message_button);
         taskTextView = (TextView) findViewById(R.id.main_task_manage_button);
         planTextView = findViewById(R.id.main_plan_button);
+        planNewTextView = findViewById(R.id.main_plan_new_button);
         foodOrderTextView = findViewById(R.id.main_food_order_button);
         wageQueryTextView = findViewById(R.id.main_wage_query_button);
         sendGoodsTextView = findViewById(R.id.main_partcompany_send_goods_button);
@@ -248,6 +296,7 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
     protected void setViewListeners() {
         switchBUTextView.setOnClickListener(this);
         planTextView.setOnClickListener(this);
+        planNewTextView.setOnClickListener(this);
 
         warehousePartTextView.setOnClickListener(this);
         warehouseProductTextView.setOnClickListener(this);
@@ -307,11 +356,13 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
                 if (result.getContents().contains("/")) {
                     qrContent = result.getContents().split("/");
                     if (qrContent.length >= 4) {
-                        userInfo.setHR_ID(Integer.parseInt(qrContent[2]));
+                        int hrId = Integer.parseInt(qrContent[2]);
+                        userInfo.setHR_ID(hrId);
                         userInfo.setHrNum(qrContent[4]);
+                        UserSingleton.get().setHRNO(userInfo.getHrNum());
                         GetHrNameAsyncTask task = new GetHrNameAsyncTask();
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CUPCAKE) {
-                            task.execute();
+                            task.execute(String.valueOf(hrId));
                         }
                     }
                 }
@@ -490,6 +541,14 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
             }
 
             Intent intent = new Intent(this, PlanManagerActivity.class);
+            startActivity(intent);
+            MobclickAgent.onEvent(this, StringConstantUtil.Umeng_event_activity_plan);
+        } else if (view == planNewTextView) {
+            if (!UserSingleton.get().hasLogin()) {
+                ToastUtil.showToastLong("请先登录");
+                return;
+            }
+            Intent intent = new Intent(this, PlanManagerNewActivity.class);
             startActivity(intent);
             MobclickAgent.onEvent(this, StringConstantUtil.Umeng_event_activity_plan);
         } else if (view == foodOrderTextView) {
@@ -686,6 +745,7 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
                 if (CommonUtil.pictureBitmap != null) {
                     avatarImageView.setImageBitmap(CommonUtil.pictureBitmap);
                 }
+                loadMobileFeatureMenuIfLoggedIn();
             } else {
                 Toast.makeText(MobileMainActivity.this, "无法访问服务器，请检查网络连接是否正常", Toast.LENGTH_LONG).show();
             }

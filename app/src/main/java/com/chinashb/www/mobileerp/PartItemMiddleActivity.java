@@ -1,14 +1,17 @@
 package com.chinashb.www.mobileerp;
 
+import android.content.Context;
 import android.content.Intent;
 import android.os.AsyncTask;
 import android.os.Build;
 import android.os.Bundle;
 import android.support.annotation.Nullable;
 import android.support.annotation.RequiresApi;
+import android.support.v4.content.ContextCompat;
+import android.support.v7.widget.RecyclerView;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.widget.LinearLayout;
+import android.view.ViewGroup;
 import android.widget.TextView;
 
 import com.chinashb.www.mobileerp.basicobject.Item_Lot_Inv;
@@ -18,6 +21,8 @@ import com.chinashb.www.mobileerp.funs.WebServiceUtil;
 import com.chinashb.www.mobileerp.singleton.UserSingleton;
 import com.chinashb.www.mobileerp.utils.IntentConstant;
 import com.chinashb.www.mobileerp.warehouse.StockQueryPartItemActivity;
+import com.chinashb.www.mobileerp.widget.CommProgressDialog;
+import com.chinashb.www.mobileerp.widget.CustomRecyclerView;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 
@@ -34,13 +39,15 @@ import butterknife.ButterKnife;
  */
 
 public class PartItemMiddleActivity extends BaseActivity {
-    @BindView(R.id.part_middle_item_layout) LinearLayout itemLayout;
+    @BindView(R.id.part_middle_item_list) CustomRecyclerView itemRecyclerView;
     //这个是从生产投料直接查库存过来的
     private PartsEntity selected_itemFromIssue;
     //这个是零件大区分类过来的，两者都要保留
     private BigAreaSumBean selected_item;
     private int requestCode = IntentConstant.Intent_Request_Code_Inv_Query_Middle_from_Activity_To_Activity;
     private boolean isFromIssue = false;
+    // 查询库存期间显示，避免中间页面长时间空白。
+    private CommProgressDialog progressDialog;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -92,13 +99,21 @@ public class PartItemMiddleActivity extends BaseActivity {
 
         @Override
         protected void onPreExecute() {
-            //pbScan.setVisibility(View.VISIBLE);
+            if (progressDialog == null) {
+                progressDialog = new CommProgressDialog.Builder(PartItemMiddleActivity.this)
+                        .setTitle("正在获取数据")
+                        .setCancelable(false)
+                        .setTouchOutsideCancel(false)
+                        .create();
+            }
+            progressDialog.show();
         }
 
         @RequiresApi(api = Build.VERSION_CODES.M)
         @Override
         protected void onPostExecute(List<Item_Lot_Inv> itemLotInvList) {
 
+            dismissProgressDialog();
 
             if (itemLotInvList != null && itemLotInvList.size() > 0) {
 //                int count = 0;
@@ -158,6 +173,8 @@ public class PartItemMiddleActivity extends BaseActivity {
 //                }
 
 
+                renderItemList(itemLotInvList);
+                /*
                 itemLayout.removeAllViews();
                 for (Item_Lot_Inv entity : itemLotInvList) {
 //                        TextView textView = new TextView(PartItemMiddleActivity.this);
@@ -206,6 +223,7 @@ public class PartItemMiddleActivity extends BaseActivity {
                     });
                     itemLayout.addView(view);
                 }
+                */
 
                 //// TODO: 2019/8/9 这里直接执行startActivity会报错,最终查出原因是  Parcel: unable to marshal value com.chinashb.www.mobileerp.basicobject.Item_Lot_Inv@db03312
                 //没有序列化
@@ -217,5 +235,105 @@ public class PartItemMiddleActivity extends BaseActivity {
         protected void onProgressUpdate(Void... values) {
         }
 
+        @Override
+        protected void onCancelled() {
+            dismissProgressDialog();
+        }
+    }
+
+    // RecyclerView 只创建可见条目并复用，不再一次拆建全部视图。
+    private void renderItemList(List<Item_Lot_Inv> itemLotInvList) {
+        PartItemMiddleAdapter adapter = new PartItemMiddleAdapter(
+                this,
+                itemLotInvList,
+                this::openItemDetail);
+        itemRecyclerView.setAdapter(adapter);
+    }
+
+    private void openItemDetail(Item_Lot_Inv entity) {
+        ArrayList<Item_Lot_Inv> tempItemLotInvList = new ArrayList<>();
+        tempItemLotInvList.add(entity);
+        Intent intent = new Intent(PartItemMiddleActivity.this, StockQueryPartItemActivity.class);
+        intent.putExtra(IntentConstant.Intent_Part_middle_map_list, tempItemLotInvList);
+        startActivityForResult(intent, requestCode);
+    }
+
+    // 单行结果适配器，让布局解析和文本格式化只发生在可见条目上。
+    private static class PartItemMiddleAdapter extends RecyclerView.Adapter<PartItemMiddleAdapter.ItemViewHolder> {
+        private final List<Item_Lot_Inv> data;
+        private final LayoutInflater inflater;
+        private final int normalTextColor;
+        private final int frozenTextColor;
+        private final OnItemClickListener listener;
+
+        interface OnItemClickListener {
+            void onItemClick(Item_Lot_Inv item);
+        }
+
+        PartItemMiddleAdapter(Context context, List<Item_Lot_Inv> data, OnItemClickListener listener) {
+            this.data = data == null ? new ArrayList<Item_Lot_Inv>() : data;
+            this.inflater = LayoutInflater.from(context);
+            this.normalTextColor = ContextCompat.getColor(context, R.color.black);
+            this.frozenTextColor = ContextCompat.getColor(context, R.color.color_red_E94156);
+            this.listener = listener;
+        }
+
+        @Override
+        public ItemViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
+            View view = inflater.inflate(R.layout.item_part_middle_show_layout, parent, false);
+            return new ItemViewHolder(view);
+        }
+
+        @Override
+        public void onBindViewHolder(ItemViewHolder holder, int position) {
+            final Item_Lot_Inv entity = data.get(position);
+            if (entity.getFreezedInv() > 0) {
+                holder.textView.setText(String.format(
+                        "%s库，库存为%s,批次：%s 冻结库存:%s",
+                        entity.getIstName(),
+                        entity.getInvQty(),
+                        entity.getLotNo(),
+                        String.valueOf(entity.getFreezedInv())));
+                holder.textView.setTextColor(frozenTextColor);
+            } else {
+                holder.textView.setText(String.format(
+                        "%s库，库存为%s,批次：%s ",
+                        entity.getIstName(),
+                        entity.getInvQty(),
+                        entity.getLotNo()));
+                holder.textView.setTextColor(normalTextColor);
+            }
+            holder.itemView.setOnClickListener(v -> {
+                if (listener != null) {
+                    listener.onItemClick(entity);
+                }
+            });
+        }
+
+        @Override
+        public int getItemCount() {
+            return data.size();
+        }
+
+        static class ItemViewHolder extends RecyclerView.ViewHolder {
+            final TextView textView;
+
+            ItemViewHolder(View itemView) {
+                super(itemView);
+                textView = itemView.findViewById(R.id.item_part_middle_textView);
+            }
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        dismissProgressDialog();
+        super.onDestroy();
+    }
+
+    private void dismissProgressDialog() {
+        if (progressDialog != null && progressDialog.isShowing()) {
+            progressDialog.dismiss();
+        }
     }
 }
