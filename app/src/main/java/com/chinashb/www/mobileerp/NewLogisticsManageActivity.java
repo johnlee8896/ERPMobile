@@ -609,12 +609,11 @@ public class NewLogisticsManageActivity extends BaseActivity {
             }
             JsonObject item = items.get(i).getAsJsonObject();
             String itemId = getPrimitive(item, "Item_ID");
-            String itemCode = firstNonEmpty(
-                    getPrimitive(item, "KisCode"),
-                    getPrimitive(item, "Item_Code"),
-                    getPrimitive(item, "ItemCode"),
-                    getPrimitive(item, "物料编码"),
-                    getPrimitive(item, "Item"));
+            // Codex by - John - 2026-12-14 - 来料接收只显示服务端返回的物料编码。
+            // 服务端优先取 Item_DrawNo，空值才取 Item；手机不拿 KisCode（金蝶编码）补值。
+            String materialCode = firstNonEmpty(
+                    getPrimitive(item, "MaterialCode"),
+                    getPrimitive(item, "物料编码"));
             String name = firstNonEmpty(
                     getPrimitive(item, "名称"),
                     getPrimitive(item, "ItemName"),
@@ -638,8 +637,8 @@ public class NewLogisticsManageActivity extends BaseActivity {
                     getPrimitive(item, "DeliveryDate")));
 
             String title = "ITEM-ID " + (TextUtils.isEmpty(itemId) ? "-" : itemId);
-            if (!TextUtils.isEmpty(itemCode)) {
-                title += "  型号 " + itemCode;
+            if (currentMode == Mode.ACCEPT_MANIFEST || !TextUtils.isEmpty(materialCode)) {
+                title += "  物料编码 " + (TextUtils.isEmpty(materialCode) ? "-" : materialCode);
             }
             if (!TextUtils.isEmpty(name)) {
                 title += "  " + name;
