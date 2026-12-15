@@ -22,6 +22,8 @@ import com.chinashb.www.mobileerp.utils.JsonUtil;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 
 /**
  * codex by john 2026-11-12 - 无 CDN 升级检查管理器
@@ -41,6 +43,8 @@ public class AppUpgradeCheckManager {
 
     private final List<CheckStateListener> pendingListeners = new ArrayList<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
+    // 升级查询有自己的单线程队列；不能占住旧扫码和登录共用的AsyncTask串行队列。
+    private final Executor upgradeCheckExecutor = Executors.newSingleThreadExecutor();
     private final Runnable periodicCheckTask = new Runnable() {
         @Override
         public void run() {
@@ -61,6 +65,8 @@ public class AppUpgradeCheckManager {
     private long nextCheckIntervalMs = DEFAULT_CHECK_INTERVAL_MS;
     private MobileUpgradeInfo latestUpgradeInfo;
     private boolean pendingUpgradePrompt;
+    // 同一自动提示只允许一个窗口，避免定时检查和页面恢复同时弹窗。
+    private boolean upgradePromptShowing;
 
     private AppUpgradeCheckManager() {
     }
@@ -134,7 +140,7 @@ public class AppUpgradeCheckManager {
             checking = true;
         }
 
-        new UpgradeCheckTask().execute();
+        new UpgradeCheckTask().executeOnExecutor(upgradeCheckExecutor);
     }
 
     private void tryShowPendingPrompt(Activity activity) {
@@ -189,7 +195,7 @@ public class AppUpgradeCheckManager {
         }
 
         Activity topActivity = APP.getTopActivity();
-        if (shouldPromptVersion(info.isForceUpgrade())) {
+        if (shouldPromptVersion(info)) {
             synchronized (this) {
                 pendingUpgradePrompt = true;
             }
@@ -197,17 +203,30 @@ public class AppUpgradeCheckManager {
         }
     }
 
-    private synchronized boolean shouldPromptVersion(boolean forceUpgrade) {
-        return forceUpgrade
+    // Codex by - John - 2026-12-15 16:43 +08:00 - 自动检查不等于强行弹窗；普通升级遵守本地推迟。
+    private synchronized boolean shouldPromptVersion(MobileUpgradeInfo info) {
+        if (upgradePromptShowing) {
+            return false;
+        }
+        if (!info.isForceUpgrade() && UpgradeStateStore.isUpgradeDeferred(info.getVersionCode())) {
+            return false;
+        }
+        return info.isForceUpgrade()
                 || System.currentTimeMillis() - lastPromptTime >= PROMPT_INTERVAL_MS;
     }
 
     private void promptUpgradeIfPossible(Activity fallbackActivity) {
         final MobileUpgradeInfo info;
         synchronized (this) {
+            if (!pendingUpgradePrompt || upgradePromptShowing) {
+                return;
+            }
             info = latestUpgradeInfo;
         }
         if (info == null || !info.isShouldUpgrade() || TextUtils.isEmpty(info.getApkUrl())) {
+            return;
+        }
+        if (!shouldPromptVersion(info)) {
             return;
         }
         if (APPUpgradeManager.isDownloading()) {
@@ -233,13 +252,23 @@ public class AppUpgradeCheckManager {
         synchronized (this) {
             lastPromptTime = System.currentTimeMillis();
             pendingUpgradePrompt = false;
+            upgradePromptShowing = true;
         }
 
-        APPUpgradeManager.with(dialogActivity)
-                .setNeedShowToast(true)
-                .setApkDownloadedPath(FileUtil.getCachePath())
-                .builder()
-                .showUpgradeDialog(info);
+        try {
+            APPUpgradeManager.with(dialogActivity)
+                    .setNeedShowToast(true)
+                    .setApkDownloadedPath(FileUtil.getCachePath())
+                    .builder()
+                    .showUpgradeDialog(info, this::clearPromptShowing);
+        } catch (RuntimeException e) {
+            clearPromptShowing();
+            Log.w(TAG, "Could not show upgrade prompt", e);
+        }
+    }
+
+    private synchronized void clearPromptShowing() {
+        upgradePromptShowing = false;
     }
 
     private synchronized long nextCheckIntervalMs() {

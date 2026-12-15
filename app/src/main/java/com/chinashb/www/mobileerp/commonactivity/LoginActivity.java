@@ -52,7 +52,6 @@ public class LoginActivity extends BaseActivity {
     private Button scanHRButton;
 //    private ProgressBar progressBar;
 
-    private boolean isNetReady = false;
 
     private RadioGroup netRadioGroup;
     private RadioButton intranetRadioButton;
@@ -99,7 +98,6 @@ public class LoginActivity extends BaseActivity {
 //        progressBar = (ProgressBar) findViewById(R.id.login_progress);
         //最新版本检测
         checkErpVersionOk();
-        isNetReady = AppUpgradeCheckManager.get().isNetReady();
         CommonUtil.initNetWorkLink(this);
         loginButton.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -166,11 +164,8 @@ protected void onTextChangedSafe(CharSequence text) {
 //                }
 
 
-                if (!isNetReady) {
-                    CommonUtil.ShowToast(LoginActivity.this, "无法连接服务器", R.mipmap.warning, Toast.LENGTH_SHORT);
-                } else {
-                    startScanHR();
-                }
+                // Codex by - John - 2026-12-15 16:43 +08:00 - 升级检查失败不等于不能扫码登录，仍由原业务接口验证。
+                startScanHR();
 
 
 //                ToastUtil.showToastLong(" " + GetApkInfo(LoginActivity.this,"http://www.chinashb.com/Download/ShbERP.apk"));
@@ -323,12 +318,7 @@ protected void onTextChangedSafe(CharSequence text) {
 
     //http://www.chinashb.com/Download/ShbERP.apk
     private void checkErpVersionOk() {
-        AppUpgradeCheckManager.get().forceCheck(this, new AppUpgradeCheckManager.CheckStateListener() {
-            @Override
-            public void onCheckFinished(boolean netReady) {
-                isNetReady = netReady;
-            }
-        });
+        AppUpgradeCheckManager.get().forceCheck(this, null);
     }
 
 //    protected void debugLogin() {

@@ -16,6 +16,11 @@ public class UpgradeStateStore {
     private static final String KEY_DEVICE_ID = "upgrade_device_id";
     private static final String KEY_DOWNLOAD_STATE = "upgrade_download_state";
 
+    // Codex by - John - 2026-12-15 16:43 +08:00 - 同一设备按目标版本保存稍后提醒，重启后仍有效。
+    private static final String KEY_DEFERRED_VERSION = "deferred_upgrade_version";
+    private static final String KEY_DEFERRED_UNTIL = "deferred_upgrade_until_ms";
+    private static final long UPGRADE_DEFER_MS = 30 * 60 * 1000L;
+
     private static SharedPreferences preferences;
 
     private UpgradeStateStore() {
@@ -70,5 +75,21 @@ public class UpgradeStateStore {
 
     public static synchronized void clearState() {
         getPreferences().edit().remove(KEY_DOWNLOAD_STATE).apply();
+    }
+
+    // versionCode 是用户本次选择稍后的发布版本，不用每次检查返回的会话编号作为键。
+    public static synchronized void deferUpgrade(long versionCode) {
+        getPreferences().edit()
+                .putLong(KEY_DEFERRED_VERSION, versionCode)
+                .putLong(KEY_DEFERRED_UNTIL, System.currentTimeMillis() + UPGRADE_DEFER_MS)
+                .apply();
+    }
+
+    // 例如 10:00 推迟 166，10:05 即使拿到新 sid 仍不弹；但 167 不受旧版本的稍后设置影响。
+    public static synchronized boolean isUpgradeDeferred(long versionCode) {
+        SharedPreferences sp = getPreferences();
+        long remaining = sp.getLong(KEY_DEFERRED_UNTIL, 0L) - System.currentTimeMillis();
+        return sp.getLong(KEY_DEFERRED_VERSION, 0L) == versionCode
+                && remaining > 0L && remaining <= UPGRADE_DEFER_MS;
     }
 }

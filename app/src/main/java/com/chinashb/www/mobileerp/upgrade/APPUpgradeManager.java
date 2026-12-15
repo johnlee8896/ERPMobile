@@ -30,7 +30,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.security.MessageDigest;
-import java.util.List;
 import java.util.Locale;
 
 /**
@@ -52,6 +51,10 @@ public class APPUpgradeManager {
     private BaseDownloadTask downloadTask;
     private Runnable connectTimeoutRunnable;
     private Runnable readTimeoutRunnable;
+    // Codex by - John - 2026-12-15 16:43 +08:00 - 退出下载时取消延迟重试，不在仓库操作期间又弹回来。
+    private Runnable downloadRetryRunnable;
+    private static final int MAX_READ_IDLE_SECONDS = 20;
+    private static final long DOWNLOAD_RETRY_DELAY_MS = 3000L;
     private boolean connected;
     private boolean terminalHandled;
     private long lastProgressBytes;
@@ -107,15 +110,22 @@ public class APPUpgradeManager {
     }
 
     public void showUpgradeDialog(MobileUpgradeInfo info) {
+        showUpgradeDialog(info, null);
+    }
+
+    // onClosed 通知自动检查管理器弹窗已经关闭，允许下一次合适的检查显示。
+    void showUpgradeDialog(MobileUpgradeInfo info, Runnable onClosed) {
         if (info == null || !info.isShouldUpgrade() || TextUtils.isEmpty(info.getApkUrl())) {
+            if (onClosed != null) onClosed.run();
             return;
         }
         if (isVersionInstalled(builder.context, info.getVersionCode())) {
             cancelIfVersionInstalled(info.getVersionCode());
+            if (onClosed != null) onClosed.run();
             return;
         }
         this.upgradeInfo = info;
-        showUpdateDialog(info.getMessage(), info.isForceUpgrade());
+        showUpdateDialog(info, onClosed);
     }
 
     public void showForceUpdateDialog(String updateLog, String downloadUrl,
@@ -141,7 +151,9 @@ public class APPUpgradeManager {
         showForceUpdateDialog(updateLog, downloadUrl, versionCode, 0L, null);
     }
 
-    private void showUpdateDialog(String message, boolean forceUpgrade) {
+    private void showUpdateDialog(final MobileUpgradeInfo info, Runnable onClosed) {
+        String message = info.getMessage();
+        boolean forceUpgrade = info.isForceUpgrade();
         CommAlertDialog.DialogBuilder dialogBuilder =
                 new CommAlertDialog.DialogBuilder(builder.context)
                         .setTitle("版本更新")
@@ -151,7 +163,7 @@ public class APPUpgradeManager {
         if (forceUpgrade) {
             dialogBuilder.setCancelAble(false).setTouchOutsideCancel(false);
         } else {
-            dialogBuilder.setRightText("下次再说");
+            dialogBuilder.setRightText("30分钟后提醒");
         }
 
         dialogBuilder.setOnViewClickListener(new OnDialogViewClickListener() {
@@ -163,6 +175,7 @@ public class APPUpgradeManager {
                         executeUpdateAction(upgradeInfo);
                         break;
                     case CommAlertDialog.TAG_CLICK_RIGHT:
+                        if (!forceUpgrade) UpgradeStateStore.deferUpgrade(info.getVersionCode());
                         dialog.dismiss();
                         break;
                     case CommAlertDialog.TAG_CLICK_MIDDLE:
@@ -173,7 +186,10 @@ public class APPUpgradeManager {
                 }
             }
         });
-        dialogBuilder.create().show();
+        Dialog dialog = dialogBuilder.create();
+        if (!forceUpgrade) dialog.setOnCancelListener(d -> UpgradeStateStore.deferUpgrade(info.getVersionCode()));
+        if (onClosed != null) dialog.setOnDismissListener(d -> onClosed.run());
+        dialog.show();
     }
 
     private void executeUpdateAction(final MobileUpgradeInfo info) {
@@ -211,12 +227,21 @@ public class APPUpgradeManager {
             cancelIfVersionInstalled(info.getVersionCode());
             return;
         }
+        // 先挡住重复入口，再决定是否删除旧临时文件，不能清掉另一个仍活跃任务的数据。
+        if (isDownloading) {
+            showActiveProgressDialog();
+            return;
+        }
         this.upgradeInfo = info;
 
         UpgradeDownloadState newState = createState(info);
         UpgradeDownloadState savedState = loadSavedState();
         UpgradeDownloadState targetState = savedState;
-        if (savedState == null || !TextUtils.equals(savedState.taskKey(), newState.taskKey())) {
+        // 只续传同一个任务和同一份APK；换URL、版本、大小或摘要时不拼接旧字节。
+        if (savedState == null || !TextUtils.equals(savedState.taskKey(), newState.taskKey())
+                || !TextUtils.equals(savedState.apkUrl, newState.apkUrl)
+                || !TextUtils.equals(savedState.sha256, newState.sha256) || savedState.apkSize != newState.apkSize) {
+            deletePartialFiles(newState.partPath);
             targetState = newState;
         } else {
             targetState.retryIndex = 0;
@@ -284,8 +309,7 @@ public class APPUpgradeManager {
 
         try {
             FileDownloader.setup(builder.context);
-            FileDownloader.getImpl().pauseAll();
-            FileDownloader.getImpl().clearAllTaskData();
+            // 断网重试保留原下载器任务及临时文件，不能清空全部下载任务。
             FileDownloader.getImpl().setMaxNetworkThreadCount(1);
 
             downloadTask = FileDownloader.getImpl()
@@ -351,14 +375,6 @@ public class APPUpgradeManager {
     private void cleanupLocalFiles(MobileUpgradeInfo info) {
         String apkPath = getAPKPath(info);
         String partPath = getAPKPartPath(info);
-        File apkFile = new File(apkPath);
-        File partFile = new File(partPath);
-        if (apkFile.exists()) {
-            apkFile.delete();
-        }
-        if (partFile.exists()) {
-            partFile.delete();
-        }
 
         File dir = getUpgradeDirectory(builder.context);
         File[] files = dir.listFiles();
@@ -368,7 +384,8 @@ public class APPUpgradeManager {
         for (File file : files) {
             String name = file.getName();
             if (file.getAbsolutePath().equals(apkPath)
-                    || file.getAbsolutePath().equals(partPath)) {
+                    || file.getAbsolutePath().equals(partPath)
+                    || file.getAbsolutePath().equals(partPath + ".temp")) {
                 continue;
             }
             if ((name.startsWith("Shberp-") || name.equalsIgnoreCase("SHBERP.apk"))
@@ -377,6 +394,12 @@ public class APPUpgradeManager {
                 file.delete();
             }
         }
+    }
+
+    // partPath 是下载目标（不可直接安装）；FileDownloader 在目标路径后追加.temp暂存内容。
+    private void deletePartialFiles(String partPath) {
+        new File(partPath).delete();
+        new File(partPath + ".temp").delete();
     }
 
     private String appendVersionParam(String url, long versionCode) {
@@ -417,7 +440,8 @@ public class APPUpgradeManager {
                         "READ_TIMEOUT", new java.net.SocketTimeoutException("read timeout"));
             }
         };
-        handler.postDelayed(readTimeoutRunnable, state.readTimeoutSeconds * 1000L);
+        handler.postDelayed(readTimeoutRunnable,
+                Math.min(state.readTimeoutSeconds, MAX_READ_IDLE_SECONDS) * 1000L);
     }
 
     private void cancelReadTimeout() {
@@ -434,7 +458,9 @@ public class APPUpgradeManager {
         terminalHandled = true;
         cancelConnectTimeout();
         cancelReadTimeout();
-        stopCurrentDownloadTask(true);
+        // 例如5MB时遇到READ_TIMEOUT，先暂停并保留进度，而不是把前5MB丢弃。
+        boolean retryable = isRetryableFailure(errorCode);
+        stopCurrentDownloadTask(!retryable && !"NO_SPACE".equals(errorCode));
 
         if (state != null) {
             state.status = UpgradeDownloadState.STATUS_FAILED;
@@ -447,42 +473,42 @@ public class APPUpgradeManager {
                 UpgradeEventQueue.EVENT_DOWNLOAD_FAILED,
                 errorCode);
 
-        List<Integer> retryDelays = upgradeInfo == null
-                ? java.util.Arrays.asList(5, 15, 30)
-                : upgradeInfo.getRetryDelaysSeconds();
-        boolean canRetry = isRetryableFailure(errorCode)
-                && state != null
-                && state.retryIndex < retryDelays.size();
+        boolean canRetry = retryable && state != null && state.retryIndex == 0;
 
         if (canRetry) {
-            int delaySeconds = retryDelays.get(state.retryIndex);
             state.retryIndex++;
             state.status = UpgradeDownloadState.STATUS_IDLE;
             UpgradeStateStore.saveState(state);
             if (downloadingProgressDialog != null && downloadingProgressDialog.isShowing()) {
                 downloadingProgressDialog.showMessage(
-                        "下载失败：" + errorCode + "，" + delaySeconds + "秒后重试");
+                        "下载中断，3秒后重试。普通升级可按返回键稍后再试。");
             }
             final MobileUpgradeInfo retryInfo = upgradeInfo;
             final UpgradeDownloadState retryState = state;
-            handler.postDelayed(() -> {
+            downloadRetryRunnable = () -> {
+                downloadRetryRunnable = null;
                 clearActive(false);
                 terminalHandled = false;
                 startDownloadInternal(retryInfo, retryState);
-            }, delaySeconds * 1000L);
+            };
+            handler.postDelayed(downloadRetryRunnable, DOWNLOAD_RETRY_DELAY_MS);
             return;
         }
 
         if (state != null) {
-            state.retryIndex = retryDelays.size();
+            state.retryIndex = 1;
             UpgradeStateStore.saveState(state);
         }
-        ToastUtil.showToastLong("升级包下载失败：" + errorCode);
+        if (retryable && upgradeInfo != null && !upgradeInfo.isForceUpgrade()) {
+            UpgradeStateStore.deferUpgrade(upgradeInfo.getVersionCode());
+        }
+        ToastUtil.showToastLong("升级包下载未完成（" + errorCode + "），请稍后再试");
         clearActive(true);
     }
 
     private boolean isRetryableFailure(String errorCode) {
         return !"USER_CANCELLED".equals(errorCode)
+                && !"HTTP_4XX".equals(errorCode)
                 && !"SIZE_MISMATCH".equals(errorCode)
                 && !"SHA256_MISMATCH".equals(errorCode)
                 && !"NO_SPACE".equals(errorCode);
@@ -496,14 +522,14 @@ public class APPUpgradeManager {
         if (task != null) {
             try {
                 task.pause();
-                if (task.getId() > 0 && state != null) {
+                if (deletePartFile && state != null) {
                     FileDownloader.getImpl().clear(task.getId(), state.partPath);
                 }
             } catch (Exception ignored) {
             }
         }
         if (deletePartFile && state != null) {
-            new File(state.partPath).delete();
+            deletePartialFiles(state.partPath);
         }
     }
 
@@ -731,6 +757,7 @@ public class APPUpgradeManager {
 
     private void cancelForInstalledVersion() {
         terminalHandled = true;
+        cancelDownloadRetry();
         cancelConnectTimeout();
         cancelReadTimeout();
         stopCurrentDownloadTask(true);
@@ -752,7 +779,34 @@ public class APPUpgradeManager {
         if (downloadingProgressDialog != null && !downloadingProgressDialog.isShowing()) {
             downloadingProgressDialog.show();
         }
-        downloadingProgressDialog.setCancelable(false);
+        if (downloadingProgressDialog != null) {
+            boolean optional = upgradeInfo != null && !upgradeInfo.isForceUpgrade();
+            downloadingProgressDialog.setCancelable(optional);
+            downloadingProgressDialog.setCanceledOnTouchOutside(false);
+            downloadingProgressDialog.setOnCancelListener(optional ? d -> deferActiveDownload() : null);
+        }
+    }
+
+    // 返回只暂停普通升级，不删除进度，也不让延迟重试重新弹出下载窗口。
+    private void deferActiveDownload() {
+        terminalHandled = true;
+        cancelDownloadRetry();
+        stopCurrentDownloadTask(false);
+        if (state != null) {
+            UpgradeStateStore.deferUpgrade(state.versionCode);
+            state.status = UpgradeDownloadState.STATUS_IDLE;
+            UpgradeStateStore.saveState(state);
+            UpgradeEventQueue.get().enqueue(state.sessionId, state.versionCode,
+                    UpgradeEventQueue.EVENT_DOWNLOAD_CANCELLED, "DEFERRED_BY_USER");
+        }
+        clearActive(true);
+    }
+
+    private void cancelDownloadRetry() {
+        if (downloadRetryRunnable != null) {
+            handler.removeCallbacks(downloadRetryRunnable);
+            downloadRetryRunnable = null;
+        }
     }
 
     private void dismissDownloadDialog() {
@@ -804,17 +858,17 @@ public class APPUpgradeManager {
     private class UpgradeDownloadListener extends FileDownloadListener {
         @Override
         protected void pending(BaseDownloadTask task, int soFarBytes, int totalBytes) {
-            scheduleConnectTimeout();
+            // 连接等待从start前起算，队列回调不重置计时。
         }
 
         @Override
         protected void started(BaseDownloadTask task) {
-            scheduleConnectTimeout();
         }
 
         @Override
         protected void connected(BaseDownloadTask task, String etag, boolean isContinue,
                                  int soFarBytes, int totalBytes) {
+            if (downloadTask != task) return;
             connected = true;
             cancelConnectTimeout();
             int total = totalBytes > 0 ? totalBytes : (int) state.apkSize;
@@ -826,6 +880,7 @@ public class APPUpgradeManager {
 
         @Override
         protected void progress(BaseDownloadTask task, int soFarBytes, int totalBytes) {
+            if (downloadTask != task) return;
             lastProgressBytes = soFarBytes;
             lastProgressTime = System.currentTimeMillis();
             int total = totalBytes > 0 ? totalBytes : (int) state.apkSize;
@@ -838,12 +893,13 @@ public class APPUpgradeManager {
 
         @Override
         protected void completed(BaseDownloadTask task) {
-            if (terminalHandled) {
+            if (terminalHandled || downloadTask != task) {
                 return;
             }
             cancelConnectTimeout();
             cancelReadTimeout();
             downloadTask = null;
+            downloadingProgressDialog.setCancelable(false);
             state.downloadTaskId = task.getId();
             File downloadedFile = new File(task.getTargetFilePath());
             Log.i("APP_UPDATE", "taskId=" + task.getId()
@@ -859,12 +915,14 @@ public class APPUpgradeManager {
 
         @Override
         protected void paused(BaseDownloadTask task, int soFarBytes, int totalBytes) {
+            if (downloadTask != task) return;
             handleDownloadFailure("USER_CANCELLED",
                     "USER_CANCELLED", new Exception("user cancelled"));
         }
 
         @Override
         protected void error(BaseDownloadTask task, Throwable e) {
+            if (downloadTask != task) return;
             handleDownloadFailure("DOWNLOAD_FAILED",
                     classifyFailure(e, connected), e);
         }
