@@ -65,8 +65,12 @@ public class AppUpgradeCheckManager {
     private long nextCheckIntervalMs = DEFAULT_CHECK_INTERVAL_MS;
     private MobileUpgradeInfo latestUpgradeInfo;
     private boolean pendingUpgradePrompt;
+    private boolean periodicCheckScheduled;
     // 同一自动提示只允许一个窗口，避免定时检查和页面恢复同时弹窗。
     private boolean upgradePromptShowing;
+    private boolean validatingInstall;
+    private long prefetchVersion;
+    private long lastPrefetchTime;
 
     private AppUpgradeCheckManager() {
     }
@@ -94,11 +98,13 @@ public class AppUpgradeCheckManager {
     }
 
     public void startPeriodicCheck() {
-        handler.removeCallbacks(periodicCheckTask);
+        if (periodicCheckScheduled) return;
+        periodicCheckScheduled = true;
         handler.post(periodicCheckTask);
     }
 
     public void stopPeriodicCheck() {
+        periodicCheckScheduled = false;
         handler.removeCallbacks(periodicCheckTask);
     }
 
@@ -195,6 +201,16 @@ public class AppUpgradeCheckManager {
         }
 
         Activity topActivity = APP.getTopActivity();
+        if (info.canPrefetch() && isActivityUsable(topActivity) && isUnmeteredWifi()
+                && !APPUpgradeManager.hasVerifiedPackage(appContext, info)) {
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (prefetchVersion != info.getVersionCode() || now - lastPrefetchTime >= DEFAULT_CHECK_INTERVAL_MS) {
+                prefetchVersion = info.getVersionCode();
+                lastPrefetchTime = now;
+                buildUpgradeManager(topActivity).prefetch(info);
+            }
+            return;
+        }
         if (shouldPromptVersion(info)) {
             synchronized (this) {
                 pendingUpgradePrompt = true;
@@ -205,10 +221,11 @@ public class AppUpgradeCheckManager {
 
     // Codex by - John - 2026-12-15 16:43 +08:00 - 自动检查不等于强行弹窗；普通升级遵守本地推迟。
     private synchronized boolean shouldPromptVersion(MobileUpgradeInfo info) {
-        if (upgradePromptShowing) {
+        if (upgradePromptShowing || validatingInstall) {
             return false;
         }
-        if (!info.isForceUpgrade() && UpgradeStateStore.isUpgradeDeferred(info.getVersionCode())) {
+        // 首版不抢占作业，不通过不可取消窗口实施强制安装。
+        if (UpgradeStateStore.isUpgradeDeferred(info.getVersionCode())) {
             return false;
         }
         return info.isForceUpgrade()
@@ -242,7 +259,7 @@ public class AppUpgradeCheckManager {
 
         Activity topActivity = APP.getTopActivity();
         Activity dialogActivity = isActivityUsable(topActivity) ? topActivity : fallbackActivity;
-        if (!isActivityUsable(dialogActivity)) {
+        if (!isActivityUsable(dialogActivity) || !APPUpgradeManager.isInstallSafe(dialogActivity)) {
             synchronized (this) {
                 pendingUpgradePrompt = true;
             }
@@ -256,15 +273,58 @@ public class AppUpgradeCheckManager {
         }
 
         try {
-            APPUpgradeManager.with(dialogActivity)
-                    .setNeedShowToast(true)
-                    .setApkDownloadedPath(FileUtil.getCachePath())
-                    .builder()
-                    .showUpgradeDialog(info, this::clearPromptShowing);
+            APPUpgradeManager manager = buildUpgradeManager(dialogActivity);
+            if (APPUpgradeManager.hasVerifiedPackage(appContext, info)) {
+                manager.showReadyToInstall(info, this::clearPromptShowing);
+            } else {
+                manager.showUpgradeDialog(info, this::clearPromptShowing);
+            }
         } catch (RuntimeException e) {
             clearPromptShowing();
             Log.w(TAG, "Could not show upgrade prompt", e);
         }
+    }
+
+    private APPUpgradeManager buildUpgradeManager(Activity activity) {
+        return APPUpgradeManager.with(activity).setNeedShowToast(true)
+                .setApkDownloadedPath(FileUtil.getCachePath()).builder();
+    }
+
+    private boolean isUnmeteredWifi() {
+        if (!"WIFI".equals(getNetworkType())) return false;
+        ConnectivityManager manager = (ConnectivityManager) appContext.getSystemService(Context.CONNECTIVITY_SERVICE);
+        return manager != null && (Build.VERSION.SDK_INT < 16 || !manager.isActiveNetworkMetered());
+    }
+
+    // Codex by - John - 2026-12-15 - 安装缓存也必须问服务端是否仍选中同一个发布；连接失败不准装旧包。
+    void validateAndInstall(Activity activity, MobileUpgradeInfo expected, APPUpgradeManager manager) {
+        if (validatingInstall || !APPUpgradeManager.isInstallSafe(activity)) return;
+        validatingInstall = true;
+        upgradeCheckExecutor.execute(() -> {
+            CheckResult result = fetchUpgradeDecision();
+            handler.post(() -> {
+                validatingInstall = false;
+                if (!result.networkAvailable || result.info == null || !result.info.canPrefetch()
+                        || !expected.isSamePackage(result.info)) {
+                    latestUpgradeInfo = result.info;
+                    com.chinashb.www.mobileerp.utils.ToastUtil.showToastLong("无法确认安装包仍有效，请稍后再试");
+                    return;
+                }
+                latestUpgradeInfo = result.info;
+                manager.installValidatedPackage(activity, result.info);
+            });
+        });
+    }
+
+    void onPackageReady(MobileUpgradeInfo info) {
+        if (latestUpgradeInfo != null && info.isSamePackage(latestUpgradeInfo)) {
+            pendingUpgradePrompt = true;
+            promptUpgradeIfPossible(APP.getTopActivity());
+        }
+    }
+
+    boolean isReleaseStillSelected(MobileUpgradeInfo info) {
+        return latestUpgradeInfo != null && latestUpgradeInfo.canPrefetch() && info.isSamePackage(latestUpgradeInfo);
     }
 
     private synchronized void clearPromptShowing() {
@@ -366,9 +426,7 @@ public class AppUpgradeCheckManager {
         return true;
     }
 
-    private class UpgradeCheckTask extends AsyncTask<Void, Void, CheckResult> {
-        @Override
-        protected CheckResult doInBackground(Void... voids) {
+    private CheckResult fetchUpgradeDecision() {
             try {
                 WsResult result = WebServiceUtil.checkMobileUpgradeV2(
                         getAccountNo(),
@@ -398,6 +456,12 @@ public class AppUpgradeCheckManager {
                 Log.w(TAG, "CheckMobileUpgradeV2 failed", e);
                 return CheckResult.failure();
             }
+    }
+
+    private class UpgradeCheckTask extends AsyncTask<Void, Void, CheckResult> {
+        @Override
+        protected CheckResult doInBackground(Void... voids) {
+            return fetchUpgradeDecision();
         }
 
         @Override

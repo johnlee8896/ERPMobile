@@ -7,6 +7,9 @@ import android.text.TextUtils;
 import com.chinashb.www.mobileerp.utils.JsonUtil;
 
 import java.util.UUID;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.Collections;
 
 /**
  * codex by john 2026-11-12 - 升级任务状态与设备 ID 本地存储
@@ -22,6 +25,52 @@ public class UpgradeStateStore {
     private static final long UPGRADE_DEFER_MS = 30 * 60 * 1000L;
 
     private static SharedPreferences preferences;
+    private static final String KEY_PENDING_WRITES = "pending_warehouse_writes";
+    private static boolean installerReserved;
+    private static boolean writeStateUncertain;
+
+    // Codex by - John - 2026-12-15 - 提交在发包前持久登记，超时或断线不能当成已完成。
+    // method为业务接口名；本地只保存流水号及接口名，不保存业务明细、口令和连接串。
+    public static synchronized String beginWarehouseWrite(String method) {
+        if (installerReserved) return null;
+        String key = UUID.randomUUID() + ":" + method;
+        Set<String> pending = pendingWarehouseWrites();
+        pending.add(key);
+        if (!getPreferences().edit().putStringSet(KEY_PENDING_WRITES, pending).commit()) {
+            writeStateUncertain = true;
+            // 未能在磁盘登记就不发业务请求；否则进程被更新后将无法确认原请求。
+            return null;
+        }
+        return key;
+    }
+
+    // key是对应本次调用的本地编号，只在明确成功或明确未执行时移除。
+    public static synchronized void finishWarehouseWrite(String key) {
+        Set<String> pending = pendingWarehouseWrites();
+        pending.remove(key);
+        if (!getPreferences().edit().putStringSet(KEY_PENDING_WRITES, pending).commit()) {
+            writeStateUncertain = true;
+        }
+    }
+
+    private static Set<String> pendingWarehouseWrites() {
+        return new HashSet<>(getPreferences().getStringSet(KEY_PENDING_WRITES, Collections.<String>emptySet()));
+    }
+
+    public static synchronized boolean canOfferInstall() {
+        return !installerReserved && !writeStateUncertain && pendingWarehouseWrites().isEmpty();
+    }
+
+    // 安装交接和开始写操作互斥；不能在用户点安装到系统安装器接管之间再发出写请求。
+    public static synchronized boolean reserveInstaller() {
+        if (!canOfferInstall()) return false;
+        installerReserved = true;
+        return true;
+    }
+
+    public static synchronized void releaseInstaller() {
+        installerReserved = false;
+    }
 
     private UpgradeStateStore() {
     }

@@ -23,6 +23,19 @@ public class MobileUpgradeInfo {
     @SerializedName("readTimeoutSeconds") private int readTimeoutSeconds;
     @SerializedName("retryDelaysSeconds") private List<Integer> retryDelaysSeconds;
     @SerializedName("checkAfterSeconds") private int checkAfterSeconds;
+    // 发布快照由现有检查接口签发；旧服务没有此字段时不自动预下载。
+    @SerializedName("releaseId") private long releaseId;
+    @SerializedName("backgroundPrefetch") private boolean backgroundPrefetch;
+
+    public boolean canPrefetch() {
+        return releaseId > 0 && backgroundPrefetch && isShouldUpgrade();
+    }
+
+    public boolean isSamePackage(MobileUpgradeInfo other) {
+        return other != null && releaseId > 0 && releaseId == other.releaseId
+                && getVersionCode() == other.getVersionCode() && getApkSize() == other.getApkSize()
+                && getSha256().length() == 64 && getSha256().equalsIgnoreCase(other.getSha256());
+    }
 
     public boolean isShouldUpgrade() {
         return shouldUpgrade;

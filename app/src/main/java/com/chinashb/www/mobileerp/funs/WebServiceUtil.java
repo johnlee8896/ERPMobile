@@ -37,6 +37,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.chinashb.www.mobileerp.upgrade.UpgradeStateStore;
 import com.google.gson.reflect.TypeToken;
 
 import org.ksoap2.SoapEnvelope;
@@ -1539,11 +1540,41 @@ public class WebServiceUtil {
 //            finalUrl = UserSingleton.get().isServerBack() ? URL_BackUp : URL;
 
         }
-        HttpTransportSE androidHttpTransport = new HttpTransportSE(finalUrl);
-        androidHttpTransport.debug = true;
+        boolean upgradeCheck = "CheckMobileUpgradeV2".equals(webMethodName);
+        HttpTransportSE androidHttpTransport = upgradeCheck ? new HttpTransportSE(finalUrl, 8000) : new HttpTransportSE(finalUrl);
+        androidHttpTransport.debug = !upgradeCheck;
+        // Codex by - John - 2026-12-15 - 仓库写操作发包前登记；断网或SOAP故障不解除安装拦截。
+        boolean warehouseWrite = webMethodName.regionMatches(true, 0, "op_Commit_", 0, 10)
+                || "Handle_MW_Issues_Out_To_Backup_Area".equalsIgnoreCase(webMethodName)
+                || webMethodName.matches("(?i)op_CheckInventory_(Save|Complete|Correct|Void|JobAction|BindTask)V3_New");
+        String writeKey = warehouseWrite ? UpgradeStateStore.beginWarehouseWrite(webMethodName) : null;
+        if (warehouseWrite && writeKey == null) {
+            // 仍返回旧接口可读取的Web_Answer；此时没有发出这笔请求。
+            SoapObject response = new SoapObject(NAMESPACE, webMethodName + "Response");
+            SoapObject answer = new SoapObject(NAMESPACE, webMethodName + "Result");
+            answer.addProperty("Result", false);
+            answer.addProperty("Info", "");
+            answer.addProperty("ErrorInfo", "本次未提交：正在交接安装器或无法保存提交状态，请稍后重试。");
+            answer.addProperty("ID", 0);
+            response.addSoapObject(answer);
+            envelope.bodyIn = response;
+            return envelope;
+        }
         try {
             androidHttpTransport.call(SOAP_ACTION + webMethodName, envelope);
             envelope.getResponse();
+            if (writeKey != null && envelope.bodyIn instanceof SoapObject) {
+                WsResult receipt = Get_WS_Result((SoapObject) envelope.bodyIn);
+                boolean confirmed = receipt.getResult();
+                if (!confirmed && "op_Commit_MW_New_Issue_Item_Improve_Batch4".equals(webMethodName)
+                        && !TextUtils.isEmpty(receipt.getInfo())) {
+                    // 只有服务端确认本次根本未发金蝶保存的Retry才能解除；Review及TrackingUnavailable不能解除。
+                    com.google.gson.JsonObject info = new JsonParser().parse(receipt.getInfo()).getAsJsonObject();
+                    confirmed = info.has("RecoveryStatus") && "Retry".equals(info.get("RecoveryStatus").getAsString())
+                            && info.has("RetryAllowed") && info.get("RetryAllowed").getAsBoolean();
+                }
+                if (confirmed) UpgradeStateStore.finishWarehouseWrite(writeKey);
+            }
         } catch (Exception e) {
             e.printStackTrace();
         }

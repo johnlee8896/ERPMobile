@@ -18,6 +18,7 @@ import android.util.Log;
 import android.view.View;
 
 import com.chinashb.www.mobileerp.APP;
+import com.chinashb.www.mobileerp.MobileMainActivity;
 import com.chinashb.www.mobileerp.permission.PermissionsUtil;
 import com.chinashb.www.mobileerp.utils.ToastUtil;
 import com.chinashb.www.mobileerp.widget.CommAlertDialog;
@@ -31,6 +32,7 @@ import java.io.FileInputStream;
 import java.io.InputStream;
 import java.security.MessageDigest;
 import java.util.Locale;
+import java.util.Arrays;
 
 /**
  * codex by john 2026-11-12 - 无 CDN 升级下载、校验、安装与事件上报
@@ -55,6 +57,7 @@ public class APPUpgradeManager {
     private Runnable downloadRetryRunnable;
     private static final int MAX_READ_IDLE_SECONDS = 20;
     private static final long DOWNLOAD_RETRY_DELAY_MS = 3000L;
+    private boolean backgroundPrefetch;
     private boolean connected;
     private boolean terminalHandled;
     private long lastProgressBytes;
@@ -113,8 +116,33 @@ public class APPUpgradeManager {
         showUpgradeDialog(info, null);
     }
 
+    // Codex by - John - 2026-12-15 - 前台发现更新时只预下载；完成后先保存待安装状态。
+    void prefetch(MobileUpgradeInfo info) {
+        backgroundPrefetch = true;
+        startDownload(info);
+    }
+
+    static boolean hasVerifiedPackage(Context context, MobileUpgradeInfo info) {
+        UpgradeDownloadState saved = loadSavedStateQuietly();
+        if (saved == null || !UpgradeDownloadState.STATUS_VERIFIED.equals(saved.status)
+                || saved.versionCode != info.getVersionCode() || saved.apkSize != info.getApkSize()
+                || !TextUtils.equals(saved.sha256, info.getSha256())) return false;
+        File apk = new File(getUpgradeDirectory(context), String.format(Locale.US, "Shberp-%d.apk", info.getVersionCode()));
+        return apk.isFile() && apk.length() == info.getApkSize();
+    }
+
+    // 仅允许移动主页，不把扫码、草稿、提交或后台页面列为安全提示位置。
+    static boolean isInstallSafe(Activity activity) {
+        return activity != null && activity.getClass() == MobileMainActivity.class && !activity.isFinishing()
+                && APP.getTopActivity() == activity && UpgradeStateStore.canOfferInstall();
+    }
+
     // onClosed 通知自动检查管理器弹窗已经关闭，允许下一次合适的检查显示。
     void showUpgradeDialog(MobileUpgradeInfo info, Runnable onClosed) {
+        if (!(builder.context instanceof Activity) || !isInstallSafe((Activity) builder.context)) {
+            if (onClosed != null) onClosed.run();
+            return;
+        }
         if (info == null || !info.isShouldUpgrade() || TextUtils.isEmpty(info.getApkUrl())) {
             if (onClosed != null) onClosed.run();
             return;
@@ -153,18 +181,14 @@ public class APPUpgradeManager {
 
     private void showUpdateDialog(final MobileUpgradeInfo info, Runnable onClosed) {
         String message = info.getMessage();
-        boolean forceUpgrade = info.isForceUpgrade();
+        // 即使发布标为强制，也不能在尚未下载或安装不可用时锁业务。
         CommAlertDialog.DialogBuilder dialogBuilder =
                 new CommAlertDialog.DialogBuilder(builder.context)
                         .setTitle("版本更新")
                         .setMessage(TextUtils.isEmpty(message) ? "发现新版本" : message)
                         .setLeftText("立即升级");
 
-        if (forceUpgrade) {
-            dialogBuilder.setCancelAble(false).setTouchOutsideCancel(false);
-        } else {
-            dialogBuilder.setRightText("30分钟后提醒");
-        }
+        dialogBuilder.setRightText("30分钟后提醒");
 
         dialogBuilder.setOnViewClickListener(new OnDialogViewClickListener() {
             @Override
@@ -175,7 +199,7 @@ public class APPUpgradeManager {
                         executeUpdateAction(upgradeInfo);
                         break;
                     case CommAlertDialog.TAG_CLICK_RIGHT:
-                        if (!forceUpgrade) UpgradeStateStore.deferUpgrade(info.getVersionCode());
+                        UpgradeStateStore.deferUpgrade(info.getVersionCode());
                         dialog.dismiss();
                         break;
                     case CommAlertDialog.TAG_CLICK_MIDDLE:
@@ -187,7 +211,7 @@ public class APPUpgradeManager {
             }
         });
         Dialog dialog = dialogBuilder.create();
-        if (!forceUpgrade) dialog.setOnCancelListener(d -> UpgradeStateStore.deferUpgrade(info.getVersionCode()));
+        dialog.setOnCancelListener(d -> UpgradeStateStore.deferUpgrade(info.getVersionCode()));
         if (onClosed != null) dialog.setOnDismissListener(d -> onClosed.run());
         dialog.show();
     }
@@ -250,6 +274,16 @@ public class APPUpgradeManager {
             targetState.lastReportedProgressPercent = -1;
             targetState.lastProgressReportTime = 0L;
         }
+        // 下载失败后或进程恢复，优先复核已存在的完整缓存，不能因状态文件丢失而盲目重下。
+        File cachedApk = new File(newState.targetPath);
+        if (cachedApk.isFile() && cachedApk.length() == info.getApkSize() && info.getSha256().length() == 64) {
+            isDownloading = true;
+            activeManager = this;
+            this.state = targetState;
+            activeVersionCode = info.getVersionCode();
+            verifyAndInstall(info, targetState, cachedApk);
+            return;
+        }
         startDownloadInternal(info, targetState);
     }
 
@@ -299,8 +333,10 @@ public class APPUpgradeManager {
         activeManager = this;
         UpgradeStateStore.saveState(targetState);
 
-        showDownloadDialog();
-        downloadingProgressDialog.showConnecting();
+        if (!backgroundPrefetch) {
+            showDownloadDialog();
+            downloadingProgressDialog.showConnecting();
+        }
         cleanupLocalFiles(info);
         Log.i("APP_UPDATE", "downloadUrl=" + info.getApkUrl()
                 + " targetVersion=" + info.getVersionCode()
@@ -502,7 +538,7 @@ public class APPUpgradeManager {
         if (retryable && upgradeInfo != null && !upgradeInfo.isForceUpgrade()) {
             UpgradeStateStore.deferUpgrade(upgradeInfo.getVersionCode());
         }
-        ToastUtil.showToastLong("升级包下载未完成（" + errorCode + "），请稍后再试");
+        if (!backgroundPrefetch) ToastUtil.showToastLong("升级包下载未完成（" + errorCode + "），请稍后再试");
         clearActive(true);
     }
 
@@ -581,10 +617,11 @@ public class APPUpgradeManager {
         }
 
         File apkFile = new File(getAPKPath(info));
-        if (apkFile.exists()) {
+        boolean alreadyInCache = apkFile.equals(partFile);
+        if (!alreadyInCache && apkFile.exists()) {
             apkFile.delete();
         }
-        if (!partFile.renameTo(apkFile)) {
+        if (!alreadyInCache && !partFile.renameTo(apkFile)) {
             partFile.delete();
             downloadState.status = UpgradeDownloadState.STATUS_FAILED;
             UpgradeStateStore.saveState(downloadState);
@@ -610,15 +647,15 @@ public class APPUpgradeManager {
                 UpgradeEventQueue.EVENT_DOWNLOAD_SUCCESS,
                 "");
 
-        clearActive(false);
-        installAPK(apkFile, downloadState);
+        clearActive(true);
+        AppUpgradeCheckManager.get().onPackageReady(info);
     }
 
     private String verifyApkIdentity(File apkFile, long expectedVersionCode) {
         try {
             PackageManager packageManager = builder.context.getPackageManager();
             PackageInfo archiveInfo =
-                    packageManager.getPackageArchiveInfo(apkFile.getAbsolutePath(), 0);
+                    packageManager.getPackageArchiveInfo(apkFile.getAbsolutePath(), PackageManager.GET_SIGNATURES);
             if (archiveInfo == null
                     || !TextUtils.equals(builder.context.getPackageName(), archiveInfo.packageName)) {
                 return "PACKAGE_MISMATCH";
@@ -629,11 +666,59 @@ public class APPUpgradeManager {
                         + " file=" + downloadedVersionCode);
                 return "VERSION_MISMATCH";
             }
+            PackageInfo installedInfo = packageManager.getPackageInfo(builder.context.getPackageName(), PackageManager.GET_SIGNATURES);
+            if (installedInfo.signatures == null || archiveInfo.signatures == null
+                    || !Arrays.equals(installedInfo.signatures, archiveInfo.signatures)) return "SIGNATURE_MISMATCH";
             return null;
         } catch (Exception e) {
             Log.w("APP_UPDATE", "APK身份校验失败", e);
             return "PACKAGE_MISMATCH";
         }
+    }
+
+    void showReadyToInstall(MobileUpgradeInfo info, Runnable onClosed) {
+        Activity activity = (Activity) builder.context;
+        if (!isInstallSafe(activity) || !hasVerifiedPackage(activity, info)) {
+            onClosed.run();
+            return;
+        }
+        CommAlertDialog.DialogBuilder dialogBuilder = new CommAlertDialog.DialogBuilder(activity)
+                .setTitle("更新已就绪").setMessage("版本 " + info.getVersionName())
+                .setLeftText("安装").setRightText("30分钟后提醒");
+        dialogBuilder.setOnViewClickListener((dialog, view, tag) -> {
+            if (tag == CommAlertDialog.TAG_CLICK_LEFT) {
+                dialog.dismiss();
+                AppUpgradeCheckManager.get().validateAndInstall(activity, info, this);
+            } else {
+                UpgradeStateStore.deferUpgrade(info.getVersionCode());
+                dialog.dismiss();
+            }
+        });
+        Dialog installPrompt = dialogBuilder.create();
+        installPrompt.setOnCancelListener(d -> UpgradeStateStore.deferUpgrade(info.getVersionCode()));
+        installPrompt.setOnDismissListener(d -> onClosed.run());
+        installPrompt.show();
+    }
+
+    // 服务端刚复核发布仍有效后，重新做本地校验；期间用户进入作业则不启动安装器。
+    void installValidatedPackage(Activity activity, MobileUpgradeInfo info) {
+        File file = new File(getAPKPath(info));
+        new Thread(() -> {
+            boolean valid = file.length() == info.getApkSize() && info.getSha256().equalsIgnoreCase(calculateSha256(file))
+                    && verifyApkIdentity(file, info.getVersionCode()) == null;
+            handler.post(() -> {
+                if (!AppUpgradeCheckManager.get().isReleaseStillSelected(info)) return;
+                if (!valid) {
+                    // 缓存后来损坏只清本次目标，避免下次又提议安装错误包。
+                    if (!isDownloading && hasVerifiedPackage(activity, info)) file.delete();
+                    return;
+                }
+                if (!isInstallSafe(activity)) return;
+                UpgradeDownloadState ready = loadSavedStateQuietly();
+                if (ready == null || !hasVerifiedPackage(activity, info)) return;
+                installAPK(file, ready);
+            });
+        }, "upgrade-install-verify").start();
     }
 
     private void installAPK(File apkFile, UpgradeDownloadState downloadState) {
@@ -661,14 +746,15 @@ public class APPUpgradeManager {
         }
         installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
 
-        UpgradeEventQueue.get().enqueue(
-                downloadState.sessionId,
-                downloadState.versionCode,
-                UpgradeEventQueue.EVENT_INSTALL_STARTED,
-                "");
+        if (!isInstallSafe(APP.getTopActivity()) || !UpgradeStateStore.reserveInstaller()) return;
         try {
             builder.context.startActivity(installIntent);
+            // 用户取消系统安装时保留有效包，且不会返回App马上再弹一次。
+            UpgradeStateStore.deferUpgrade(downloadState.versionCode);
+            UpgradeEventQueue.get().enqueue(downloadState.sessionId, downloadState.versionCode,
+                    UpgradeEventQueue.EVENT_INSTALL_STARTED, "");
         } catch (Exception e) {
+            UpgradeStateStore.releaseInstaller();
             ToastUtil.showToastLong("无法调起安装界面");
         }
         dismissDownloadDialog();
@@ -769,7 +855,7 @@ public class APPUpgradeManager {
 
     private void showActiveProgressDialog() {
         APPUpgradeManager manager = activeManager;
-        if (manager != null && manager.downloadingProgressDialog != null
+        if (manager != null && !manager.backgroundPrefetch && manager.downloadingProgressDialog != null
                 && !manager.downloadingProgressDialog.isShowing()) {
             manager.downloadingProgressDialog.show();
         }
@@ -780,7 +866,7 @@ public class APPUpgradeManager {
             downloadingProgressDialog.show();
         }
         if (downloadingProgressDialog != null) {
-            boolean optional = upgradeInfo != null && !upgradeInfo.isForceUpgrade();
+            boolean optional = upgradeInfo != null;
             downloadingProgressDialog.setCancelable(optional);
             downloadingProgressDialog.setCanceledOnTouchOutside(false);
             downloadingProgressDialog.setOnCancelListener(optional ? d -> deferActiveDownload() : null);

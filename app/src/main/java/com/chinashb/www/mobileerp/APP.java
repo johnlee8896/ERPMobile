@@ -51,12 +51,15 @@ public class APP extends Application {
 
             @Override
             public void onActivityResumed(Activity activity) {
+                // 安装取消或失败后回到本App时解除交接锁；这不会清除任何结果未知的业务提交。
+                UpgradeStateStore.releaseInstaller();
                 topActivityRef = new WeakReference<>(activity);
                 AppUpgradeCheckManager.get().onActivityResumed(activity);
             }
 
             @Override
             public void onActivityPaused(Activity activity) {
+                if (getTopActivity() == activity) topActivityRef = null;
             }
 
             @Override
