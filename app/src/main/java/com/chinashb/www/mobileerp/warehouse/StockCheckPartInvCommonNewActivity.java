@@ -57,6 +57,9 @@ import java.util.UUID;
  * 2. 现场盘点 V3 _New：作业/盘点表、扫描库位、解析物料、保存、完成。
  */
 public class StockCheckPartInvCommonNewActivity extends BaseActivity {
+    private static final String TASK_CODE_MODE_AUTO = "AutoByLocation";
+    private static final String TASK_CODE_MODE_REQUIRED = "Required";
+    private static final String TASK_CODE_MODE_DEFAULT = "Default";
 
     private TitleLayoutManagerView titleLayoutManagerView;
     private Button btnSelectCheckFile;
@@ -94,9 +97,20 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     private TextView tvRecords;
     private TextView warehouseContextTextView;
     private Button selectWarehouseButton;
+    private Button taskModeSwitchButton;
     private Button advancedScanTaskButton;
     private Button advancedFinalizeLabelsButton;
     private Button advancedCompleteLocationButton;
+    private Button advancedJobListButton;
+    private Button advancedWorkbenchButton;
+    private Button advancedResultButton;
+    private Button advancedCloseJobButton;
+    private Button advancedReopenButton;
+    private Button advancedManualItemButton;
+    private Button advancedCorrectButton;
+    private Button advancedVoidButton;
+    private Button advancedRefreshLocationButton;
+    private Button advancedSearchJobButton;
     private List<ProductWarehouseOptionBean> productWarehouseOptions;
 
     private int acType = 1;
@@ -139,6 +153,13 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     private String itemScanX = "";
 
     private String scanFor = "";
+    private boolean legacyTaskScanRequired;
+    private String taskCodeMode = TASK_CODE_MODE_AUTO;
+    private boolean serverTaskCodeModeExplicit;
+    private boolean manualTaskModeOverride;
+    private boolean needsLocationForPolicy;
+    private String pendingBindLocationBarcode = "";
+    private String pendingBindRequestId = "";
     private boolean isProcessingScan;
     private boolean isSaving;
     private boolean isCompleting;
@@ -176,12 +197,20 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             warehouseId = 0;
         } else {
             warehouseId = resolveWarehouseId(buId);
+            int hangzhouWarehouseId = getIntent().getIntExtra("Hangzhou_Warehouse_ID", 0);
+            if (hangzhouWarehouseId > 0) {
+                warehouseId = hangzhouWarehouseId;
+            }
         }
+        resetTaskCodeModeToLocalDefault();
         // codex by john 2026-11-25 - 恢复此前隐藏的成品搜索与旧搜索入口
         findViewById(R.id.check_inv_search_layout).setVisibility(View.VISIBLE);
         findViewById(R.id.check_part_inv_product_serarch_data_layout).setVisibility(View.GONE);
         if (titleLayoutManagerView != null) {
-            titleLayoutManagerView.setTitle(acType == 2 ? "成品统一盘点（新）" : "零件盘点（新）");
+            boolean hangzhouMode = getIntent().getBooleanExtra("Hangzhou_Mode", false);
+            titleLayoutManagerView.setTitle(hangzhouMode
+                    ? "杭州胜华波盘点 - 物控仓"
+                    : (acType == 2 ? "成品统一盘点（新）" : "零件盘点（新）"));
         }
     }
 
@@ -305,9 +334,20 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         countSessionName = "";
         ciId = 0;
         purpose = 0;
+        countCategory = 0;
+        sessionStatus = 0;
         labelCiId = 0;
         taskNo = 0;
+        legacyTaskScanRequired = false;
+        resetTaskCodeModeToLocalDefault();
+        needsLocationForPolicy = false;
+        pendingBindLocationBarcode = "";
+        pendingBindRequestId = "";
+        applyCountCategoryUi();
         resetAllAfterComplete();
+        updateTaskInfo();
+        updateInventorySessionText();
+        updateTaskModeSwitchButton();
         new JobQueryAsyncTask("Jobs").execute();
     }
 
@@ -340,6 +380,11 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putString("scanFor", scanFor);
+        outState.putBoolean("legacyTaskScanRequired", legacyTaskScanRequired);
+        outState.putString("taskCodeMode", taskCodeMode);
+        outState.putBoolean("serverTaskCodeModeExplicit", serverTaskCodeModeExplicit);
+        outState.putBoolean("manualTaskModeOverride", manualTaskModeOverride);
+        outState.putBoolean("needsLocationForPolicy", needsLocationForPolicy);
         outState.putInt("acType", acType);
         outState.putInt("warehouseId", warehouseId);
         outState.putLong("scopeSessionId", scopeSessionId);
@@ -368,6 +413,11 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             return;
         }
         scanFor = savedInstanceState.getString("scanFor", "");
+        legacyTaskScanRequired = savedInstanceState.getBoolean("legacyTaskScanRequired", false);
+        taskCodeMode = savedInstanceState.getString("taskCodeMode", TASK_CODE_MODE_AUTO);
+        serverTaskCodeModeExplicit = savedInstanceState.getBoolean("serverTaskCodeModeExplicit", false);
+        manualTaskModeOverride = savedInstanceState.getBoolean("manualTaskModeOverride", false);
+        needsLocationForPolicy = savedInstanceState.getBoolean("needsLocationForPolicy", false);
         acType = savedInstanceState.getInt("acType", acType);
         warehouseId = savedInstanceState.getInt("warehouseId", warehouseId);
         updateWarehouseContext();
@@ -391,19 +441,14 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         countCategory = savedInstanceState.getInt("countCategory", 0);
         sessionStatus = savedInstanceState.getInt("sessionStatus", 0);
         applyCountCategoryUi();
+        updateTaskInfo();
+        updateTaskModeSwitchButton();
 
         if (!TextUtils.isEmpty(scopeSessionName)) {
             tvScopeSession.setText("已选择：" + scopeSessionName
                     + (scopeEditable ? "（可扫范围）" : "（已启用/结束，仅可查看）"));
         }
-        if (!TextUtils.isEmpty(countSessionName)) {
-            if (ciId > 0) {
-                tvInventorySession.setText("作业：" + countSessionName + " 表：" + ciId
-                        + (purpose == 0 ? " 正常盘点" : " 复核"));
-            } else {
-                tvInventorySession.setText("已选作业：" + countSessionName);
-            }
-        }
+        updateInventorySessionText();
     }
 
     private void bindView() {
@@ -426,7 +471,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         tvItemName = findViewById(R.id.tv_check_stock_item_name);
         tvManuLotno = findViewById(R.id.tv_check_stock_manulotno);
 
-        btnSelectCheckFile.setText("选择作业/表");
+        btnSelectCheckFile.setText("选择作业/盘点表");
         btnScanIst.setText("扫描库位");
         btnScanItem.setText("扫描物料");
         btnCommit.setText("保存本条");
@@ -457,7 +502,8 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 ToastUtil.showFailureShort("请先选择作业和盘点表");
                 return;
             }
-            if (countCategory == 1 && (labelCiId <= 0 || taskNo <= 0)) {
+            if (countCategory == 1 && legacyTaskScanRequired
+                    && (labelCiId <= 0 || taskNo <= 0)) {
                 ToastUtil.showFailureShort("大盘盘点请先扫描任务码");
                 scanFor = "Task";
                 initiateScan();
@@ -468,7 +514,8 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         });
 
         btnScanItem.setOnClickListener(v -> {
-            if (countCategory == 1 && (labelCiId <= 0 || taskNo <= 0)) {
+            if (countCategory == 1 && legacyTaskScanRequired
+                    && (labelCiId <= 0 || taskNo <= 0)) {
                 ToastUtil.showFailureShort("大盘盘点请先扫描任务码");
                 scanFor = "Task";
                 initiateScan();
@@ -535,6 +582,14 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         tvTaskInfo.setText("任务码：未扫描");
         panel.addView(tvTaskInfo);
 
+        taskModeSwitchButton = new Button(this);
+        taskModeSwitchButton.setAllCaps(false);
+        taskModeSwitchButton.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+        taskModeSwitchButton.setOnClickListener(v -> showTaskModeSwitchDialog());
+        panel.addView(taskModeSwitchButton);
+
         tvRecords = new TextView(this);
         tvRecords.setPadding(8, 0, 8, 4);
         tvRecords.setText("本轮已保存：0条");
@@ -547,18 +602,22 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         LinearLayout row1 = new LinearLayout(this);
         row1.setOrientation(LinearLayout.HORIZONTAL);
         row1.setGravity(android.view.Gravity.CENTER);
-        row1.addView(createSmallButton("作业列表", v -> {
+        advancedJobListButton = createSmallButton("作业列表", v -> {
             if (ensureWarehouseReady()) {
                 new JobQueryAsyncTask("Jobs").execute();
             }
-        }));
-        row1.addView(createSmallButton("工作台", v -> {
+        });
+        row1.addView(advancedJobListButton);
+        advancedWorkbenchButton = createSmallButton("工作台", v -> {
             if (countSessionId > 0) {
                 new JobQueryAsyncTask("Dashboard").execute();
             }
-        }));
-        row1.addView(createSmallButton("结果", v -> showResultsViewDialog()));
-        row1.addView(createSmallButton("结束作业", v -> showCloseJobDialog()));
+        });
+        row1.addView(advancedWorkbenchButton);
+        advancedResultButton = createSmallButton("结果", v -> showResultsViewDialog());
+        row1.addView(advancedResultButton);
+        advancedCloseJobButton = createSmallButton("结束作业", v -> showCloseJobDialog());
+        row1.addView(advancedCloseJobButton);
         advancedActionsLayout.addView(row1);
 
         LinearLayout row2 = new LinearLayout(this);
@@ -569,27 +628,46 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 ToastUtil.showFailureShort("请先选择盘点表");
                 return;
             }
+            if (istId > 0 || labelCiId > 0 || taskNo > 0) {
+                ToastUtil.showFailureShort("当前盘点已开始，不能切换任务码模式");
+                return;
+            }
+            if (serverTaskCodeModeExplicit) {
+                if (taskModeIsAuto()) {
+                    ToastUtil.showFailureShort("服务端已指定免扫任务码");
+                    return;
+                }
+                scanFor = "Task";
+                initiateScan();
+                return;
+            }
+            applyManualTaskCodeMode(TASK_CODE_MODE_REQUIRED);
             scanFor = "Task";
             initiateScan();
         });
         row2.addView(advancedScanTaskButton);
         advancedFinalizeLabelsButton = createSmallButton("结束贴号", v -> showFinalizeLabelsDialog());
         row2.addView(advancedFinalizeLabelsButton);
-        row2.addView(createSmallButton("重新盘点", v -> showReopenDialog()));
+        advancedReopenButton = createSmallButton("重新盘点", v -> showReopenDialog());
+        row2.addView(advancedReopenButton);
         advancedActionsLayout.addView(row2);
 
         LinearLayout row3 = new LinearLayout(this);
         row3.setOrientation(LinearLayout.HORIZONTAL);
         row3.setGravity(android.view.Gravity.CENTER);
-        row3.addView(createSmallButton("人工查物料", v -> showItemSearchDialog()));
-        row3.addView(createSmallButton("更正记录", v -> showCorrectDialog()));
-        row3.addView(createSmallButton("作废记录", v -> showVoidDialog()));
+        advancedManualItemButton = createSmallButton("人工查物料", v -> showItemSearchDialog());
+        row3.addView(advancedManualItemButton);
+        advancedCorrectButton = createSmallButton("更正记录", v -> showCorrectDialog());
+        row3.addView(advancedCorrectButton);
+        advancedVoidButton = createSmallButton("作废记录", v -> showVoidDialog());
+        row3.addView(advancedVoidButton);
         advancedActionsLayout.addView(row3);
 
         LinearLayout row4 = new LinearLayout(this);
         row4.setOrientation(LinearLayout.HORIZONTAL);
         row4.setGravity(android.view.Gravity.CENTER);
-        row4.addView(createSmallButton("刷新库位", v -> refreshLocationResult()));
+        advancedRefreshLocationButton = createSmallButton("刷新库位", v -> refreshLocationResult());
+        row4.addView(advancedRefreshLocationButton);
         advancedCompleteLocationButton = createSmallButton("完成库位", v -> completeLocation());
         row4.addView(advancedCompleteLocationButton);
         advancedActionsLayout.addView(row4);
@@ -597,7 +675,8 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         LinearLayout row5 = new LinearLayout(this);
         row5.setOrientation(LinearLayout.HORIZONTAL);
         row5.setGravity(android.view.Gravity.CENTER);
-        row5.addView(createSmallButton("搜索作业", v -> showJobSearchDialog()));
+        advancedSearchJobButton = createSmallButton("搜索作业", v -> showJobSearchDialog());
+        row5.addView(advancedSearchJobButton);
         advancedActionsLayout.addView(row5);
 
         advancedActionsLayout.setVisibility(View.VISIBLE);
@@ -610,18 +689,49 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     // codex by john 2026-11-30 - 大盘与日常共用本页，按 CountCategory 切换按钮和提交文案。
     private void applyCountCategoryUi() {
         boolean isLargeCount = countCategory == 1;
+        if (advancedJobListButton != null) {
+            advancedJobListButton.setVisibility(View.GONE);
+        }
+        if (advancedWorkbenchButton != null) {
+            advancedWorkbenchButton.setVisibility(View.GONE);
+        }
+        if (advancedResultButton != null) {
+            advancedResultButton.setVisibility(isLargeCount ? View.VISIBLE : View.GONE);
+        }
+        if (advancedCloseJobButton != null) {
+            advancedCloseJobButton.setVisibility(isLargeCount ? View.VISIBLE : View.GONE);
+        }
         if (advancedScanTaskButton != null) {
             advancedScanTaskButton.setVisibility(isLargeCount ? View.VISIBLE : View.GONE);
         }
         if (advancedFinalizeLabelsButton != null) {
             advancedFinalizeLabelsButton.setVisibility(isLargeCount ? View.VISIBLE : View.GONE);
         }
+        if (advancedReopenButton != null) {
+            advancedReopenButton.setVisibility(isLargeCount ? View.VISIBLE : View.GONE);
+        }
+        if (advancedManualItemButton != null) {
+            advancedManualItemButton.setVisibility(View.VISIBLE);
+        }
+        if (advancedCorrectButton != null) {
+            advancedCorrectButton.setVisibility(isLargeCount ? View.VISIBLE : View.GONE);
+        }
+        if (advancedVoidButton != null) {
+            advancedVoidButton.setVisibility(isLargeCount ? View.VISIBLE : View.GONE);
+        }
+        if (advancedRefreshLocationButton != null) {
+            advancedRefreshLocationButton.setVisibility(View.VISIBLE);
+        }
         if (advancedCompleteLocationButton != null) {
             advancedCompleteLocationButton.setVisibility(isLargeCount ? View.GONE : View.VISIBLE);
+        }
+        if (advancedSearchJobButton != null) {
+            advancedSearchJobButton.setVisibility(View.VISIBLE);
         }
         if (tvTaskInfo != null) {
             tvTaskInfo.setVisibility(isLargeCount ? View.VISIBLE : View.GONE);
         }
+        updateTaskModeSwitchButton();
         if (btnCommit != null) {
             btnCommit.setText(isLargeCount ? "提交当前物料" : "保存本条");
         }
@@ -647,6 +757,16 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         return button;
     }
 
+    private void requestScannerInputFocus() {
+        if (inputEditText == null) {
+            return;
+        }
+        if (getResources().getConfiguration().keyboard
+                != android.content.res.Configuration.KEYBOARD_NOKEYS) {
+            inputEditText.requestFocus();
+        }
+    }
+
     private void initiateScan() {
         new IntentIntegrator(this).setCaptureActivity(CustomScannerActivity.class).initiateScan();
     }
@@ -666,8 +786,10 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         lastProcessedBarcodeTime = now;
         isProcessingScan = true;
         inputEditText.setText("");
+        System.out.println("InventoryScan scanFor=" + scanFor + " text=" + text);
 
-        if (countCategory == 1 && (labelCiId <= 0 || taskNo <= 0)
+        if (countCategory == 1 && legacyTaskScanRequired
+                && (labelCiId <= 0 || taskNo <= 0)
                 && ("Location".equals(scanFor) || "Item".equals(scanFor))) {
             isProcessingScan = false;
             inputEditText.setText("");
@@ -704,8 +826,11 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         }
         String actualKind = detectScanKind(text);
         if (TextUtils.isEmpty(actualKind)) {
-            if (countCategory == 1) {
-                ToastUtil.showFailureShort("未识别条码类型，请按任务码、库位、物料顺序扫描");
+            return true;
+        }
+        if ("Location".equals(scanFor)) {
+            if ("Task".equals(actualKind)) {
+                ToastUtil.showFailureShort("顺序错误，当前应先扫描库位");
                 return false;
             }
             return true;
@@ -758,6 +883,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         IntentResult result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
         if (result != null && result.getContents() != null) {
+            requestScannerInputFocus();
             onScanText(result.getContents());
         } else {
             super.onActivityResult(requestCode, resultCode, data);
@@ -822,11 +948,15 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 .setTitle("请核对并选择物料")
                 .setItems(names, (dialog, which) -> {
                     selectItem(items.get(which));
+                    requestScannerInputFocus();
                     if (countCategory == 1) {
                         scanFor = "";
                     }
                 })
-                .setNegativeButton("取消", (dialog, which) -> resetLocationItemState())
+                .setNegativeButton("取消", (dialog, which) -> {
+                    resetLocationItemState();
+                    requestScannerInputFocus();
+                })
                 .show();
     }
 
@@ -1242,10 +1372,203 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
 
     private void updateTaskInfo() {
         if (tvTaskInfo != null) {
-            tvTaskInfo.setText(taskNo > 0
-                    ? "任务码：表 " + labelCiId + " 第 " + taskNo + " 号"
-                    : "任务码：未扫描");
+            if (taskNo > 0) {
+                tvTaskInfo.setText("任务号：第 " + taskNo + " 号（原表 " + labelCiId + "）");
+            } else if (shouldUseBindTaskFlow()) {
+                tvTaskInfo.setText("任务号：扫描库位后自动分配");
+            } else {
+                tvTaskInfo.setText("任务码：未扫描");
+            }
         }
+    }
+
+    private void updateInventorySessionText() {
+        if (tvInventorySession == null) {
+            return;
+        }
+        if (ciId > 0) {
+            String modeSuffix = countCategory == 1
+                    ? (shouldScanTaskCodeForCurrentMode() ? " 需扫任务码" : " 免扫任务码")
+                    : "";
+            tvInventorySession.setText("作业：" + countSessionName + " 表：" + ciId
+                    + (purpose == 0 ? " 正常盘点" : " 复核")
+                    + modeSuffix);
+        } else if (countSessionId > 0) {
+            tvInventorySession.setText("已选作业：" + countSessionName);
+        } else {
+            tvInventorySession.setText("未选择盘点作业/表");
+        }
+    }
+
+    private boolean shouldUseBindTaskFlow() {
+        return countCategory == 1
+                && (acType == 1 || acType == 2)
+                && !legacyTaskScanRequired;
+    }
+
+    private boolean shouldAttemptAutoBind() {
+        return TASK_CODE_MODE_AUTO.equalsIgnoreCase(taskCodeMode);
+    }
+
+    private String normalizeTaskCodeMode(String raw) {
+        if (TextUtils.isEmpty(raw)
+                || TASK_CODE_MODE_DEFAULT.equalsIgnoreCase(raw.trim())) {
+            return TASK_CODE_MODE_DEFAULT;
+        }
+        if ("autobylocation".equalsIgnoreCase(raw.trim())) {
+            return TASK_CODE_MODE_AUTO;
+        }
+        if ("required".equalsIgnoreCase(raw.trim())) {
+            return TASK_CODE_MODE_REQUIRED;
+        }
+        return TASK_CODE_MODE_DEFAULT;
+    }
+
+    private String defaultTaskCodeModeForBu(int value) {
+        return value == 149 ? TASK_CODE_MODE_REQUIRED : TASK_CODE_MODE_AUTO;
+    }
+
+    private void resetTaskCodeModeToLocalDefault() {
+        taskCodeMode = defaultTaskCodeModeForBu(buId);
+        serverTaskCodeModeExplicit = false;
+        manualTaskModeOverride = false;
+    }
+
+    private void applyServerTaskCodeMode(String raw) {
+        if (TextUtils.isEmpty(raw)) {
+            return;
+        }
+        String mode = normalizeTaskCodeMode(raw);
+        if (TASK_CODE_MODE_DEFAULT.equals(mode)) {
+            resetTaskCodeModeToLocalDefault();
+            return;
+        }
+        taskCodeMode = mode;
+        serverTaskCodeModeExplicit = true;
+        manualTaskModeOverride = false;
+    }
+
+    private boolean taskModeIsAuto() {
+        return TASK_CODE_MODE_AUTO.equals(taskCodeMode);
+    }
+
+    private boolean shouldScanTaskCodeForCurrentMode() {
+        if (countCategory != 1) {
+            return false;
+        }
+        if (acType != 1 && acType != 2) {
+            return true;
+        }
+        return !shouldAttemptAutoBind();
+    }
+
+    private void applyTaskModeState() {
+        labelCiId = 0;
+        taskNo = 0;
+        pendingBindLocationBarcode = "";
+        pendingBindRequestId = "";
+        resetAllAfterComplete();
+        legacyTaskScanRequired = shouldScanTaskCodeForCurrentMode();
+        scanFor = countCategory == 1 && legacyTaskScanRequired ? "Task" : "Location";
+        updateTaskInfo();
+        updateInventorySessionText();
+        updateTaskModeSwitchButton();
+        requestScannerInputFocus();
+    }
+
+    private void applyManualTaskCodeMode(String mode) {
+        if (serverTaskCodeModeExplicit) {
+            ToastUtil.showFailureShort("当前任务码模式由服务端指定，不能手动切换");
+            return;
+        }
+        if (!TASK_CODE_MODE_AUTO.equals(mode) && !TASK_CODE_MODE_REQUIRED.equals(mode)) {
+            return;
+        }
+        taskCodeMode = mode;
+        manualTaskModeOverride = true;
+        applyTaskModeState();
+    }
+
+    private void restoreTaskCodeModeDefault() {
+        if (serverTaskCodeModeExplicit) {
+            ToastUtil.showFailureShort("当前任务码模式由服务端指定");
+            return;
+        }
+        resetTaskCodeModeToLocalDefault();
+        applyTaskModeState();
+    }
+
+    private void showTaskModeSwitchDialog() {
+        if (countCategory != 1 || (acType != 1 && acType != 2)) {
+            return;
+        }
+        if (serverTaskCodeModeExplicit) {
+            ToastUtil.showFailureShort("当前任务码模式由服务端指定，不能手动切换");
+            return;
+        }
+        if (istId > 0 || labelCiId > 0 || taskNo > 0) {
+            ToastUtil.showFailureShort("当前盘点已开始，不能切换任务码模式");
+            return;
+        }
+        String[] options = new String[]{
+                "免扫任务码（自动分配）",
+                "需扫任务码",
+                "恢复默认"
+        };
+        new AlertDialog.Builder(this)
+                .setTitle("切换任务码模式")
+                .setItems(options, (dialog, which) -> {
+                    if (which == 0) {
+                        applyManualTaskCodeMode(TASK_CODE_MODE_AUTO);
+                    } else if (which == 1) {
+                        applyManualTaskCodeMode(TASK_CODE_MODE_REQUIRED);
+                    } else {
+                        restoreTaskCodeModeDefault();
+                    }
+                })
+                .show();
+    }
+
+    private void updateTaskModeSwitchButton() {
+        updateScanTaskButtonState();
+        if (taskModeSwitchButton == null) {
+            return;
+        }
+        boolean supported = countCategory == 1 && (acType == 1 || acType == 2);
+        taskModeSwitchButton.setVisibility(supported ? View.VISIBLE : View.GONE);
+        if (!supported) {
+            return;
+        }
+
+        if (serverTaskCodeModeExplicit) {
+            taskModeSwitchButton.setEnabled(false);
+            taskModeSwitchButton.setText(taskModeIsAuto()
+                    ? "任务码模式：服务端指定免扫"
+                    : "任务码模式：服务端指定需扫");
+            return;
+        }
+
+        boolean locked = istId > 0 || labelCiId > 0 || taskNo > 0;
+        taskModeSwitchButton.setEnabled(!locked);
+        if (locked) {
+            taskModeSwitchButton.setText(taskModeIsAuto()
+                    ? "任务码模式：免扫任务码"
+                    : "任务码模式：需扫任务码");
+        } else {
+            taskModeSwitchButton.setText(taskModeIsAuto()
+                    ? "任务码模式：免扫（点击切换）"
+                    : "任务码模式：需扫（点击切换）");
+        }
+    }
+
+    private void updateScanTaskButtonState() {
+        if (advancedScanTaskButton == null) {
+            return;
+        }
+        boolean locked = istId > 0 || labelCiId > 0 || taskNo > 0;
+        advancedScanTaskButton.setEnabled(countCategory == 1
+                && legacyTaskScanRequired
+                && !locked);
     }
 
     private void completeLargeCountTask() {
@@ -1275,7 +1598,11 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     private void scanLocation(String barcode) {
         resetAllAfterComplete();
         locationBarcode = barcode;
-        new ScanLocationAsyncTask().execute(barcode);
+        if (shouldUseBindTaskFlow()) {
+            new BindTaskV3AsyncTask(barcode, 0, 0, 0, null, false).execute();
+        } else {
+            new ScanLocationAsyncTask().execute(barcode);
+        }
     }
 
     private void resolveItem(String barcode) {
@@ -1299,7 +1626,9 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             return;
         }
         if (countCategory == 1 && (labelCiId <= 0 || taskNo <= 0)) {
-            ToastUtil.showFailureShort("大盘盘点请先扫描任务码");
+            ToastUtil.showFailureShort(legacyTaskScanRequired
+                    ? "大盘盘点请先扫描任务码"
+                    : "大盘盘点请先扫描库位绑定任务");
             return;
         }
         if (!canInput) {
@@ -1434,6 +1763,13 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         realQtyTextView.setText("");
     }
 
+    private void clearTaskCodeState() {
+        labelCiId = 0;
+        taskNo = 0;
+        updateTaskInfo();
+        updateTaskModeSwitchButton();
+    }
+
     private void resetAllAfterComplete() {
         istId = 0;
         subIstId = 0;
@@ -1452,6 +1788,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             tvRecords.setText("本轮已保存：0条");
         }
         resetLocationItemState();
+        updateTaskModeSwitchButton();
     }
 
     private class TaskLabelResolveAsyncTask extends AsyncTask<String, Void, WsResult> {
@@ -1471,6 +1808,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             isProcessingScan = false;
             if (result == null || !result.getResult()) {
                 inputEditText.setText("");
+                clearTaskCodeState();
                 showError(result, "解析任务码失败");
                 return;
             }
@@ -1487,15 +1825,18 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     taskNo = status.optInt("No", taskNo);
                     countSessionId = status.optLong("CountSession_ID", countSessionId);
                     if (!status.optBoolean("Accepted", true)) {
+                        clearTaskCodeState();
                         ToastUtil.showFailureShort(status.optString("Message", "任务码未被接受"));
                         return;
                     }
                 }
                 updateTaskInfo();
+                updateTaskModeSwitchButton();
                 inputEditText.setText("");
                 confirmTaskCode();
             } catch (Exception e) {
                 inputEditText.setText("");
+                clearTaskCodeState();
                 ToastUtil.showFailureShort("任务码解析结果失败");
             }
         }
@@ -1531,6 +1872,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         @Override
         protected void onPostExecute(WsResult result) {
             if (result == null || !result.getResult()) {
+                clearTaskCodeState();
                 showError(result, "任务确认失败");
                 return;
             }
@@ -1544,10 +1886,231 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     ToastUtil.showSuccessShort("任务确认成功，请扫描库位");
                 } else {
                     inputEditText.setText("");
+                    clearTaskCodeState();
                     ToastUtil.showFailureShort(status.optString("Message", "任务确认未被接受"));
                 }
             } catch (Exception e) {
+                clearTaskCodeState();
                 ToastUtil.showFailureShort("任务确认成功，但解析失败");
+            }
+        }
+    }
+
+    private JSONObject buildBindTaskJson(String barcode, long bindLabelCiId, int bindNo,
+                                         int bindCompareMode,
+                                         String requestId) throws JSONException {
+        JSONObject json = new JSONObject();
+        json.put("CountSession_ID", countSessionId);
+        json.put("CI_ID", ciId);
+        json.put("Bu_ID", buId);
+        json.put("Warehouse_ID", warehouseId);
+        json.put("Ac_Type", acType);
+        json.put("Purpose", purpose);
+        json.put("LocationBarcode", barcode);
+        json.put("No", bindNo);
+        json.put("LabelCI_ID", bindLabelCiId);
+        json.put("CountUnit_ID", 0);
+        json.put("CompareMode", bindCompareMode);
+        json.put("Request_ID", requestId);
+        return json;
+    }
+
+    private boolean shouldFallbackToTaskScan(WsResult result) {
+        if (result == null) {
+            return false;
+        }
+        String info = result.getInfo();
+        if (!TextUtils.isEmpty(info)) {
+            try {
+                JSONObject root = new JSONObject(info);
+                if ("TASK_BIND_DISABLED".equalsIgnoreCase(root.optString("Code", ""))) {
+                    return true;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        String errorInfo = result.getErrorInfo();
+        if (TextUtils.isEmpty(errorInfo)) {
+            return false;
+        }
+        String lowerError = errorInfo.toLowerCase();
+        return lowerError.contains("task_bind_disabled")
+                || lowerError.contains("actionnotsupported")
+                || lowerError.contains("did not recognize")
+                || lowerError.contains("方法不存在");
+    }
+
+    private void showBindTaskCandidatesDialog(JSONArray candidates, final String barcode) {
+        final List<JSONObject> candidateList = new ArrayList<>();
+        String[] names = new String[candidates.length()];
+        for (int i = 0; i < candidates.length(); i++) {
+            JSONObject candidate = candidates.optJSONObject(i);
+            if (candidate == null) {
+                candidate = new JSONObject();
+            }
+            candidateList.add(candidate);
+            long labelId = candidate.optLong("LabelCI_ID", candidate.optLong("CI_ID", 0));
+            int no = candidate.optInt("No", 0);
+            int mode = candidate.optInt("CompareMode", 0);
+            names[i] = "原表 " + labelId + "  第 " + no + " 号"
+                    + "\n" + candidate.optString("WorkAreaDescription", "")
+                    + "\n比较模式：" + (mode == 1 ? "按真实批次" : "按物料");
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("选择复核任务")
+                .setItems(names, (dialog, which) -> {
+                    JSONObject candidate = candidateList.get(which);
+                    long labelId = candidate.optLong("LabelCI_ID", candidate.optLong("CI_ID", 0));
+                    int no = candidate.optInt("No", 0);
+                    int compareMode = candidate.optInt("CompareMode", 0);
+                    isProcessingScan = true;
+                    new BindTaskV3AsyncTask(barcode, labelId, no, compareMode,
+                            UUID.randomUUID().toString(), true).execute();
+                })
+                .setNegativeButton("取消", (dialog, which) -> {
+                    pendingBindLocationBarcode = "";
+                    pendingBindRequestId = "";
+                    lastProcessedBarcode = "";
+                    lastProcessedBarcodeTime = 0;
+                })
+                .setCancelable(false)
+                .show();
+    }
+
+    private boolean applyBoundLocationResult(JSONObject root) {
+        JSONObject status = firstObject(root, "Result");
+        if (status == null) {
+            status = new JSONObject();
+        }
+        if (!status.optBoolean("Accepted", true)) {
+            ToastUtil.showFailureShort(status.optString("Message", "任务绑定未被接受"));
+            return false;
+        }
+
+        JSONObject location = firstObject(root, "Location");
+        if (location != null) {
+            istId = location.optLong("IST_ID", 0);
+            subIstId = location.optLong("Sub_IST_ID", 0);
+            locationStateVersion = location.optString("StateVersion", "");
+            String areaName = location.optString("AreaName", location.optString("IST_Name", ""));
+            String locationName = location.optString("LocationName", location.optString("Sub_Ist_Name", ""));
+            tvIst.setText(areaName);
+            tvERPIst.setText(locationName);
+        }
+
+        JSONObject scannedLocation = firstObject(root, "ScannedLocation");
+        if (scannedLocation != null) {
+            String areaName = scannedLocation.optString("AreaName", "");
+            String locationName = scannedLocation.optString("LocationName", "");
+            if (!TextUtils.isEmpty(areaName)) {
+                tvIst.setText(areaName);
+            }
+            if (!TextUtils.isEmpty(locationName)) {
+                tvERPIst.setText(locationName);
+            }
+        }
+
+        countUnitId = status.optLong("CountUnit_ID", 0);
+        compareMode = status.optInt("CompareMode", 0);
+        canInput = status.optBoolean("CanInput", false);
+        labelCiId = status.optLong("LabelCI_ID", 0);
+        taskNo = status.optInt("No", 0);
+        savedItemCountInLocation = 0;
+        bindRecords(root.optJSONArray("Records"));
+        resetLocationItemState();
+        updateTaskInfo();
+        updateTaskModeSwitchButton();
+        pendingBindLocationBarcode = "";
+        pendingBindRequestId = "";
+        scanFor = "Item";
+        ToastUtil.showSuccessShort(status.optString("Message", "任务绑定成功，请扫描物料"));
+        requestScannerInputFocus();
+        return true;
+    }
+
+    private class BindTaskV3AsyncTask extends AsyncTask<Void, Void, WsResult> {
+        private final String barcode;
+        private final long bindLabelCiId;
+        private final int bindNo;
+        private final int bindCompareMode;
+        private final boolean candidateCall;
+        private String requestId;
+
+        BindTaskV3AsyncTask(String barcode, long bindLabelCiId, int bindNo, int bindCompareMode,
+                            String requestId, boolean candidateCall) {
+            this.barcode = barcode;
+            this.bindLabelCiId = bindLabelCiId;
+            this.bindNo = bindNo;
+            this.bindCompareMode = bindCompareMode;
+            this.requestId = requestId;
+            this.candidateCall = candidateCall;
+        }
+
+        @Override
+        protected void onPreExecute() {
+            isProcessingScan = true;
+            if (TextUtils.isEmpty(requestId)) {
+                if (barcode.equals(pendingBindLocationBarcode)
+                        && !TextUtils.isEmpty(pendingBindRequestId)) {
+                    requestId = pendingBindRequestId;
+                } else {
+                    requestId = UUID.randomUUID().toString();
+                    pendingBindLocationBarcode = barcode;
+                    pendingBindRequestId = requestId;
+                }
+            }
+        }
+
+        @Override
+        protected WsResult doInBackground(Void... params) {
+            try {
+                JSONObject json = buildBindTaskJson(barcode, bindLabelCiId, bindNo,
+                        bindCompareMode, requestId);
+                return WebServiceUtil.op_CheckInventory_BindTaskV3_New(json.toString());
+            } catch (Exception e) {
+                return null;
+            }
+        }
+
+        @Override
+        protected void onPostExecute(WsResult result) {
+            isProcessingScan = false;
+            if (result == null || !result.getResult()) {
+                if (shouldFallbackToTaskScan(result)) {
+                    legacyTaskScanRequired = true;
+                    taskCodeMode = TASK_CODE_MODE_REQUIRED;
+                    serverTaskCodeModeExplicit = true;
+                    manualTaskModeOverride = false;
+                    pendingBindLocationBarcode = "";
+                    pendingBindRequestId = "";
+                    scanFor = "Task";
+                    lastProcessedBarcode = "";
+                    lastProcessedBarcodeTime = 0;
+                    inputEditText.setText("");
+                    updateTaskInfo();
+                    updateInventorySessionText();
+                    updateTaskModeSwitchButton();
+                    requestScannerInputFocus();
+                    ToastUtil.showFailureLong("当前大盘配置要求扫描任务码，请扫描任务码");
+                } else {
+                    showError(result, "任务绑定失败");
+                }
+                return;
+            }
+
+            try {
+                JSONObject root = new JSONObject(result.getInfo());
+                JSONArray candidates = root.optJSONArray("Candidates");
+                if (!candidateCall && candidates != null && candidates.length() > 0) {
+                    pendingBindLocationBarcode = barcode;
+                    pendingBindRequestId = requestId;
+                    showBindTaskCandidatesDialog(candidates, barcode);
+                    return;
+                }
+                applyBoundLocationResult(root);
+            } catch (Exception e) {
+                ToastUtil.showFailureShort("任务绑定结果解析失败");
             }
         }
     }
@@ -1584,6 +2147,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     ToastUtil.showFailureShort("没有查询到物料");
                 } else if (currentItems.size() == 1) {
                     selectItem(currentItems.get(0));
+                    requestScannerInputFocus();
                 } else {
                     showItemCandidateDialog(currentItems);
                 }
@@ -1840,7 +2404,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             JSONObject root = new JSONObject(json);
             JSONArray sessions = root.optJSONArray("Sessions");
             if (sessions == null || sessions.length() == 0) {
-                ToastUtil.showFailureShort("手机端暂不支持新建盘点作业，请在PC端创建后选择");
+                ToastUtil.showFailureShort("没有可用的盘点作业，请在PC端创建后选择");
                 return;
             }
             String[] items = new String[sessions.length()];
@@ -1859,13 +2423,19 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                             countCategory = bean.optInt("CountCategory", 0);
                             sessionStatus = bean.optInt("SessionStatus", 0);
                             applyCountCategoryUi();
+                            legacyTaskScanRequired = false;
+                            resetTaskCodeModeToLocalDefault();
+                            needsLocationForPolicy = false;
+                            pendingBindLocationBarcode = "";
+                            pendingBindRequestId = "";
                             ciId = 0;
                             purpose = 0;
                             labelCiId = 0;
                             taskNo = 0;
                             resetAllAfterComplete();
                             updateTaskInfo();
-                            tvInventorySession.setText("已选作业：" + countSessionName);
+                            updateInventorySessionText();
+                            updateTaskModeSwitchButton();
                             new JobQueryAsyncTask("Dashboard").execute();
                         }
                     })
@@ -1883,11 +2453,13 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 sessionStateVersion = session.optString("StateVersion", sessionStateVersion);
                 countCategory = session.optInt("CountCategory", countCategory);
                 sessionStatus = session.optInt("SessionStatus", sessionStatus);
+                applyServerTaskCodeMode(session.optString("TaskCodeMode", ""));
+                needsLocationForPolicy = session.optBoolean("NeedsLocationForPolicy", false);
                 applyCountCategoryUi();
             }
             JSONArray sheets = root.optJSONArray("Sheets");
             if (sheets == null || sheets.length() == 0) {
-                ToastUtil.showFailureShort("手机端暂不支持新建盘点表，请在PC端创建后选择");
+                ToastUtil.showFailureShort("当前作业没有可用的盘点表，请在PC端创建后选择");
                 return;
             }
             String[] items = new String[sheets.length()];
@@ -1905,13 +2477,26 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                         if (bean != null) {
                             ciId = bean.optLong("CI_ID", 0);
                             purpose = bean.optInt("Purpose", 0);
-                            tvInventorySession.setText("作业：" + countSessionName + " 表：" + ciId
-                                    + (purpose == 0 ? " 正常盘点" : " 复核"));
+                            applyServerTaskCodeMode(bean.optString("TaskCodeMode", ""));
+                            needsLocationForPolicy = bean.optBoolean("NeedsLocationForPolicy", needsLocationForPolicy);
                             resetAllAfterComplete();
-                            // codex by john 2026-11-30 - 大盘先扫任务码；日常保持原来的库位多物料流程。
+                            legacyTaskScanRequired = shouldScanTaskCodeForCurrentMode();
+                            pendingBindLocationBarcode = "";
+                            pendingBindRequestId = "";
+                            updateTaskInfo();
+                            updateInventorySessionText();
+                            updateTaskModeSwitchButton();
+                            // codex by john 2026-12-06 - 大盘默认扫库位自动绑号；后台关闭时回退到原任务码流程。
                             if (countCategory == 1) {
-                                scanFor = "Task";
-                                ToastUtil.showToastShort("大盘盘点：请先扫描任务码，再扫库位和物料");
+                                if (shouldUseBindTaskFlow()) {
+                                    scanFor = "Location";
+                                    ToastUtil.showSuccessShort(needsLocationForPolicy
+                                            ? "大盘盘点：请先扫描库位，系统将确定任务码模式"
+                                            : "大盘盘点：请扫描库位，将自动分配任务号");
+                                } else {
+                                    scanFor = "Task";
+                                    ToastUtil.showFailureShort("大盘盘点：请扫描任务码");
+                                }
                             } else {
                                 scanFor = "Location";
                             }
@@ -2105,6 +2690,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     completeLargeCountTask();
                 } else {
                     resetLocationItemState();
+                    requestScannerInputFocus();
                     if (!canInput) {
                         ToastUtil.showToastShort("当前库位已完成，请点击完成库位");
                     }
@@ -2191,8 +2777,14 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     labelCiId = 0;
                     taskNo = 0;
                     updateTaskInfo();
+                    updateTaskModeSwitchButton();
                 }
-                scanFor = countCategory == 1 ? "Task" : "Location";
+                if (countCategory == 1) {
+                    scanFor = legacyTaskScanRequired ? "Task" : "Location";
+                } else {
+                    scanFor = "Location";
+                }
+                updateTaskInfo();
                 inputEditText.requestFocus();
             } catch (Exception e) {
                 ToastUtil.showFailureShort("完成库位成功，但解析返回结果失败");

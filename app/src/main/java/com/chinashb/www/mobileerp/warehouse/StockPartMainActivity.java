@@ -54,6 +54,7 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
     private Button departMentInButton;//部门领料
     private Button partStockCheckButton;//零部件盘点
     private Button partStockCheckNewButton;//零件盘点（新）
+    private Button hangzhouStocktakeButton;//杭州胜华波盘点
     private Button makingProductButton;//在制品盘存
     private Button selfProductButton;//自制车间成品盘点
     private Button completeProductButton;//成品库存
@@ -108,6 +109,7 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
         makingProductButton = (Button) findViewById(R.id.btn_check_inv_worksite);
         partStockCheckButton = (Button) findViewById(R.id.btn_check_part_inv);
         partStockCheckNewButton = (Button) findViewById(R.id.btn_check_part_inv_new);
+        hangzhouStocktakeButton = (Button) findViewById(R.id.btn_hangzhou_stocktake);
         selfProductButton = (Button) findViewById(R.id.btn_check_pro_part_inv);
         completeProductButton = (Button) findViewById(R.id.btn_query_product_inv);
         partStockInButton = (Button) findViewById(R.id.btn_query_part_inv);
@@ -205,6 +207,7 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
         partStockInButton.setOnClickListener(this);
         partStockCheckButton.setOnClickListener(this);
         partStockCheckNewButton.setOnClickListener(this);
+        hangzhouStocktakeButton.setOnClickListener(this);
         selfProductButton.setOnClickListener(this);
         makingProductButton.setOnClickListener(this);
         workLineInButton.setOnClickListener(this);
@@ -383,6 +386,10 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
             Intent intent = new Intent(StockPartMainActivity.this, ItemUsageLineQueryActivity.class);
             startActivity(intent);
 
+        }else if (view == hangzhouStocktakeButton){
+            Intent intent = new Intent(StockPartMainActivity.this, HangzhouStocktakeMainActivity.class);
+            startActivity(intent);
+
         }
 
     }
@@ -515,6 +522,7 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
         applyPartFeature(makingProductButton, WarehouseMenuRegistry.MENU_PART_WIP_CHECK);
         applyPartFeature(partStockCheckButton, WarehouseMenuRegistry.MENU_PART_CHECK);
         applyPartFeature(partStockCheckNewButton, WarehouseMenuRegistry.MENU_PART_CHECK_NEW);
+        applyPartFeature(hangzhouStocktakeButton, WarehouseMenuRegistry.MENU_PART_CHECK_NEW);
         applyPartFeature(selfProductButton, WarehouseMenuRegistry.MENU_PART_SELF_PRODUCT_CHECK);
         applyPartFeature(lookQRButton, WarehouseMenuRegistry.MENU_PART_LOOK_QR);
         applyPartFeature(workLineInButton, WarehouseMenuRegistry.MENU_PART_WORKLINE_PICK);

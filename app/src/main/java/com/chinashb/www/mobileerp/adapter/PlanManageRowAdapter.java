@@ -66,11 +66,15 @@ public class PlanManageRowAdapter extends RecyclerView.Adapter<PlanManageRowAdap
             remark.append("备注 ").append(bean.getRemark());
         }
         if (bean.isRework()) {
-            if (remark.length() > 0) remark.append("  ");
+            if (remark.length() > 0) {
+                remark.append("  ");
+            }
             remark.append("返工");
         }
         if (!TextUtils.isEmpty(bean.getKisBillNo())) {
-            if (remark.length() > 0) remark.append("  ");
+            if (remark.length() > 0) {
+                remark.append("  ");
+            }
             remark.append("金蝶 ").append(bean.getKisBillNo());
         }
         holder.remark.setText(remark.toString());

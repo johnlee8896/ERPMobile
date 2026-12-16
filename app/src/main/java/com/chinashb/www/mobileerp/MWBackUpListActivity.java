@@ -1,6 +1,7 @@
 package com.chinashb.www.mobileerp;
 
 import android.app.Dialog;
+import android.app.AlertDialog;
 import android.app.ProgressDialog;
 import android.content.Intent;
 import android.os.AsyncTask;
@@ -235,6 +236,37 @@ public class MWBackUpListActivity extends BaseActivity {
             return;
         }
 
+        int selectedExtraCount = 0;
+        for (IssueOutBackUpBean backUpBean : resultBeanList) {
+            if (backUpBean.isExtra()) {
+                selectedExtraCount++;
+            }
+        }
+        if (selectedExtraCount > 0) {
+            new AlertDialog.Builder(this)
+                    .setTitle("请先取消额外备料")
+                    .setMessage("当前选中项中包含 " + selectedExtraCount
+                            + " 条额外备料，请先勾掉这些条目后再执行一键出库。")
+                    .setPositiveButton("知道了", null)
+                    .setCancelable(false)
+                    .show();
+            return;
+        }
+
+        List<IssueOutBackUpBean> fullBeanList = adapter.getList();
+        if (fullBeanList == null || fullBeanList.isEmpty()) {
+            fullBeanList = resultBeanList;
+        }
+        Set<Long> mixedItemIds = findMixedNormalExtraItemIds(fullBeanList);
+        if (!mixedItemIds.isEmpty()) {
+            StringBuilder message = new StringBuilder("以下物料同时存在普通和额外备料，请先单独处理额外备料：");
+            for (Long itemId : mixedItemIds) {
+                message.append("\nItem_ID ").append(itemId);
+            }
+            ToastUtil.showFailureShort(message.toString());
+            return;
+        }
+
         List<IssueOutBackUpBean> selectedNormalList = new ArrayList<>();
         for (IssueOutBackUpBean backUpBean : resultBeanList) {
             if (!backUpBean.isExtra()) {
@@ -267,6 +299,25 @@ public class MWBackUpListActivity extends BaseActivity {
                 null);
     }
 
+    private Set<Long> findMixedNormalExtraItemIds(List<IssueOutBackUpBean> beans) {
+        Set<Long> normalItemIds = new HashSet<>();
+        Set<Long> extraItemIds = new HashSet<>();
+        if (beans != null) {
+            for (IssueOutBackUpBean backUpBean : beans) {
+                if (backUpBean == null || backUpBean.getItemId() <= 0) {
+                    continue;
+                }
+                if (backUpBean.isExtra()) {
+                    extraItemIds.add(backUpBean.getItemId());
+                } else {
+                    normalItemIds.add(backUpBean.getItemId());
+                }
+            }
+        }
+        normalItemIds.retainAll(extraItemIds);
+        return normalItemIds;
+    }
+
     private void startBatchOut(List<IssueOutBackUpBean> selectedNormalList, String fingerprint) {
         isBatchOutInFlight = true;
         executeAllButton.setEnabled(false);
@@ -279,11 +330,21 @@ public class MWBackUpListActivity extends BaseActivity {
             @Override
             public int compare(IssueOutBackUpBean a, IssueOutBackUpBean b) {
                 int result = Long.compare(a.getItemId(), b.getItemId());
-                if (result == 0) result = Long.compare(a.getIV_ID(), b.getIV_ID());
-                if (result == 0) result = Long.compare(a.getLotID(), b.getLotID());
-                if (result == 0) result = compareStrings(a.getScanX(), b.getScanX());
-                if (result == 0) result = Long.compare(a.getToIst_ID(), b.getToIst_ID());
-                if (result == 0) result = Long.compare(a.getToSub_Ist_ID(), b.getToSub_Ist_ID());
+                if (result == 0) {
+                    result = Long.compare(a.getIV_ID(), b.getIV_ID());
+                }
+                if (result == 0) {
+                    result = Long.compare(a.getLotID(), b.getLotID());
+                }
+                if (result == 0) {
+                    result = compareStrings(a.getScanX(), b.getScanX());
+                }
+                if (result == 0) {
+                    result = Long.compare(a.getToIst_ID(), b.getToIst_ID());
+                }
+                if (result == 0) {
+                    result = Long.compare(a.getToSub_Ist_ID(), b.getToSub_Ist_ID());
+                }
                 return result;
             }
         });
@@ -334,17 +395,40 @@ public class MWBackUpListActivity extends BaseActivity {
     // codex by john 2026-09-04 16:01 - 额外出库只处理选中的额外条目
     private void handleExtraOut() {
         List<IssueOutBackUpBean> selectedExtraList = new ArrayList<>();
+        List<IssueOutBackUpBean> selectedNormalList = new ArrayList<>();
         for (IssueOutBackUpBean backUpBean : resultBeanList) {
             if (backUpBean.isExtra()) {
                 selectedExtraList.add(backUpBean);
+            } else {
+                selectedNormalList.add(backUpBean);
             }
         }
         if (selectedExtraList.size() > 0) {
-            BackupExtraOutAsyncTask task = new BackupExtraOutAsyncTask(selectedExtraList);
-            task.execute();
+            if (selectedNormalList.size() > 0) {
+                new AlertDialog.Builder(this)
+                        .setTitle("请先取消正常备料")
+                        .setMessage("当前选中项中包含 " + selectedNormalList.size()
+                                + " 条正常备料，请先勾掉这些条目后再执行额外出库。")
+                        .setPositiveButton("知道了", null)
+                        .setCancelable(false)
+                        .show();
+            } else {
+                startExtraOut(selectedExtraList);
+            }
         } else {
             ToastUtil.showFailureShort("请先选择额外领料备料条目！");
         }
+    }
+
+    private void startExtraOut(List<IssueOutBackUpBean> selectedExtraList) {
+        PlanDateReminderHelper.confirmIfNeeded(
+                MWBackUpListActivity.this,
+                mpiWcBean,
+                () -> {
+                    BackupExtraOutAsyncTask task = new BackupExtraOutAsyncTask(selectedExtraList);
+                    task.execute();
+                },
+                null);
     }
 
     // codex by john 2026-08-30 11:25 - 额外领料备料条目出库，逐条走额外出库方法
@@ -429,6 +513,17 @@ public class MWBackUpListActivity extends BaseActivity {
     }
 
     private class GetMWBackUpDataAsyncTask extends AsyncTask<String, Void, String> {
+        private ProgressDialog dataLoadingDialog;
+
+        @Override
+        protected void onPreExecute() {
+            super.onPreExecute();
+            dataLoadingDialog = new ProgressDialog(MWBackUpListActivity.this);
+            dataLoadingDialog.setMessage("数据加载中，请稍候...");
+            dataLoadingDialog.setCancelable(false);
+            dataLoadingDialog.show();
+        }
+
         @Override
         protected String doInBackground(String... params) {
 
@@ -454,21 +549,28 @@ public class MWBackUpListActivity extends BaseActivity {
                     "Group By MB.Item_id, Item.item_Name, Item_Version.Item_Version, Lot.LotNo, " +
                     "Item_Storage_Sub.Ist_Name, MB.ScanX, Bu_ID, MB.HR_Name, MB.Remark, MB.IV_ID, " +
                     "Lot.LotID, MB.Ist_ID, MB.Sub_Ist_ID,To_Ist_ID,To_Sub_Ist_ID";
-            WsResult result = WebServiceUtil.getDataTable(sql);
-            if (result != null && result.getResult()) {
-                String jsonData = result.getErrorInfo();
-                System.out.println("============================jsonData = " + jsonData);
-                if (!TextUtils.isEmpty(jsonData)) {
-                    return jsonData;
-
+            try {
+                WsResult result = WebServiceUtil.getDataTable(sql);
+                if (result != null && result.getResult()) {
+                    String jsonData = result.getErrorInfo();
+                    System.out.println("============================jsonData = " + jsonData);
+                    if (!TextUtils.isEmpty(jsonData)) {
+                        return jsonData;
+                    }
                 }
+                return null;
+            } catch (Exception e) {
+                return null;
             }
-            return null;
 
         }
 
         @Override
         protected void onPostExecute(String json) {
+            super.onPostExecute(json);
+            if (dataLoadingDialog != null && dataLoadingDialog.isShowing()) {
+                dataLoadingDialog.dismiss();
+            }
             if (!TextUtils.isEmpty(json) && !json.trim().equals("[]")) {
                 Gson gson = new Gson();
                 List<IssueOutBackUpBean> orderBeanList = gson.fromJson(json, new TypeToken<List<IssueOutBackUpBean>>() {
@@ -502,10 +604,12 @@ public class MWBackUpListActivity extends BaseActivity {
                     }
                     if (hasExtra) {
                         extraOutButton.setVisibility(View.VISIBLE);
-                        executeAllButton.setVisibility(View.GONE);
-                        selectAllButton.setEnabled(false);
+                        extraOutButton.setEnabled(true);
+                        executeAllButton.setVisibility(View.VISIBLE);
+                        selectAllButton.setEnabled(true);
                     } else {
-                        extraOutButton.setVisibility(View.GONE);
+                        extraOutButton.setVisibility(View.VISIBLE);
+                        extraOutButton.setEnabled(false);
                         executeAllButton.setVisibility(View.VISIBLE);
                         selectAllButton.setEnabled(true);
                     }
@@ -518,6 +622,14 @@ public class MWBackUpListActivity extends BaseActivity {
                 }
             }else{
                 getNoData();
+            }
+        }
+
+        @Override
+        protected void onCancelled(String json) {
+            super.onCancelled(json);
+            if (dataLoadingDialog != null && dataLoadingDialog.isShowing()) {
+                dataLoadingDialog.dismiss();
             }
         }
 

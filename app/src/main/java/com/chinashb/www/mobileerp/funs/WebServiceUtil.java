@@ -66,10 +66,14 @@ public class WebServiceUtil {
     public static String Current_Net_Link = "Intranet";
     private static String NAMESPACE = "http://tempuri.org/";
 
-    //john 2023-02-08 调整过之后还是要加的
+    //john 2023-02-08 调整过之后还是要加的,
+//    这个是正式发布版本
     private static String URL = IP + ":8188/Test_Wss/Service.svc";
     private static String URL_Internet = IP + ":8188/Test_Wss/Service.svc";
 
+    //正式环境的另一个测试方式,小范围测试
+//    private static String URL = IP + ":8188/Test_WSS_ForCheck/Service.svc";
+//    private static String URL_Internet = IP + ":8188/Test_WSS_ForCheck/Service.svc";
 
     //john 2024-01-04 添加手机测试环境
     private static String URL_Test = IP + ":8188/Test_Wss_Test_Environment/Service.svc";
@@ -4590,6 +4594,14 @@ public class WebServiceUtil {
                     mw.setBuName(obj2.getProperty("BuName").toString());
                     //2025-04-13 john这里添加item_id，给辅料赋值使用
                     mw.setItem_ID(Integer.parseInt(obj2.getProperty("Item_ID").toString()));
+                    // codex by john 2026-12-02 - 扫码进入计划时也带上计划日期，供出库前的非当天确认使用。
+                    try {
+                        Object mpiDate = obj2.getProperty("MPI_Date");
+                        if (mpiDate != null) {
+                            mw.setMPI_Date(mpiDate.toString());
+                        }
+                    } catch (Exception ignored) {
+                    }
 
                 }
 
@@ -6138,6 +6150,10 @@ public class WebServiceUtil {
         return callCheckInventoryV3("op_CheckInventory_TaskLabelResolveV3_New", queryJson);
     }
 
+    public static WsResult op_CheckInventory_BindTaskV3_New(String queryJson) {
+        return callCheckInventoryV3("op_CheckInventory_BindTaskV3_New", queryJson);
+    }
+
     public static WsResult op_CheckInventory_ScanLocationV3_New(String queryJson) {
         return callCheckInventoryV3("op_CheckInventory_ScanLocationV3_New", queryJson);
     }
@@ -6604,8 +6620,25 @@ public class WebServiceUtil {
 
         AddPropertyInfo(propertyInfoList, "CryptSQL", crpSql);
         SoapSerializationEnvelope envelope = invokeSupplierWS(propertyInfoList, webMethodName);
+        if (envelope == null || envelope.bodyIn == null) {
+            WsResult fail = new WsResult();
+            fail.setResult(false);
+            fail.setErrorInfo("网络请求失败");
+            return fail;
+        }
+        if (envelope.bodyIn instanceof SoapFault) {
+            WsResult fail = new WsResult();
+            fail.setResult(false);
+            fail.setErrorInfo(((SoapFault) envelope.bodyIn).faultstring);
+            return fail;
+        }
         SoapObject obj = (SoapObject) envelope.bodyIn;
         result = getWS_Result(obj);
+        if (result == null) {
+            result = new WsResult();
+            result.setResult(false);
+            result.setErrorInfo("查询接口无返回结果");
+        }
         System.out.println("================ json =" + result.getErrorInfo());
         return result;
     }

@@ -6,23 +6,68 @@
     android:orientation="vertical">
 
     <com.chinashb.www.mobileerp.widget.TitleLayoutManagerView
+        android:id="@+id/freeze_feed_title"
         android:layout_width="match_parent"
         android:layout_height="@dimen/dimen_size_50"
         app:app_title_text="冻结投料处理" />
 
-    <!-- codex by john 2026-09-16 16:04 - 冻结投料：三个按钮 -->
+    <TextView
+        android:id="@+id/freeze_feed_user_info_TextView"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#F5F7F9"
+        android:gravity="center"
+        android:padding="8dp"
+        android:textColor="#333333"
+        android:textSize="13sp" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:paddingLeft="@dimen/dimen_size_10"
-        android:paddingRight="@dimen/dimen_size_10"
-        android:paddingTop="@dimen/dimen_size_10">
+        android:padding="10dp">
+
+        <Button
+            android:id="@+id/btn_freeze_allow_mode"
+            android:layout_width="0dp"
+            android:layout_height="42dp"
+            android:layout_weight="1"
+            android:layout_marginRight="5dp"
+            android:text="放行"
+            android:textSize="15sp" />
+
+        <Button
+            android:id="@+id/btn_freeze_cancel_mode"
+            android:layout_width="0dp"
+            android:layout_height="42dp"
+            android:layout_weight="1"
+            android:layout_marginLeft="5dp"
+            android:text="撤销"
+            android:textSize="15sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/freeze_feed_count_TextView"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:paddingTop="4dp"
+        android:text="已扫描 0/10"
+        android:textColor="#666666"
+        android:textSize="13sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingLeft="10dp"
+        android:paddingRight="10dp"
+        android:paddingBottom="8dp">
 
         <Button
             android:id="@+id/btn_freeze_scan_small_label"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="42dp"
             android:layout_weight="1"
             android:text="扫描小标签"
             android:textSize="14sp" />
@@ -30,17 +75,19 @@
         <Button
             android:id="@+id/btn_freeze_add_remark"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="42dp"
             android:layout_weight="1"
+            android:layout_marginLeft="5dp"
+            android:layout_marginRight="5dp"
             android:text="添加备注"
             android:textSize="14sp" />
 
         <Button
-            android:id="@+id/btn_freeze_process_label"
+            android:id="@+id/btn_freeze_submit"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="42dp"
             android:layout_weight="1"
-            android:text="标签处理"
+            android:text="批量提交"
             android:textSize="14sp" />
     </LinearLayout>
 
@@ -57,11 +104,29 @@
         android:textCursorDrawable="@drawable/shape_custom_edit_text_cursor_bg"
         android:textSize="@dimen/text_size_14" />
 
+    <com.chinashb.www.mobileerp.widget.CustomRecyclerView
+        android:id="@+id/freeze_feed_code_list"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        app:app_layout_style="list_vertical" />
+
+    <TextView
+        android:id="@+id/freeze_feed_empty_TextView"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:padding="20dp"
+        android:text="暂无扫描标签"
+        android:textColor="#999999"
+        android:textSize="14sp"
+        android:visibility="gone" />
+
     <TextView
         android:id="@+id/freeze_feed_remark_TextView"
         android:layout_width="match_parent"
-        android:layout_height="@dimen/dimen_size_45"
-        android:background="@color/transparent"
+        android:layout_height="wrap_content"
+        android:background="#F5F7F9"
         android:gravity="center_vertical"
         android:hint="备注信息"
         android:paddingLeft="@dimen/dimen_size_20"

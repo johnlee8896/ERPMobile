@@ -1,5 +1,6 @@
 package com.chinashb.www.mobileerp.printer;
 
+import android.Manifest;
 import android.app.Activity;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothClass;
@@ -8,11 +9,18 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.location.LocationManager;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.support.v4.app.ActivityCompat;
+import android.support.v4.content.ContextCompat;
 import android.text.TextUtils;
+import android.util.Log;
 import android.view.View;
 import android.view.Window;
-import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.ListView;
@@ -23,7 +31,6 @@ import com.chinashb.www.mobileerp.BaseActivity;
 import com.chinashb.www.mobileerp.R;
 
 import java.util.ArrayList;
-import java.util.Set;
 
 /**
  * ZR328 Plus 蓝牙打印机查找：已配对 + 附近可发现的打印机。
@@ -31,6 +38,11 @@ import java.util.Set;
  */
 public class Zebra328PlusBTHDiscoveryActivity extends BaseActivity {
     public static final String EXTRA_DEVICE_ADDRESS = "printerMACAddress";
+    private static final int MAX_DISCOVERY_RETRY_COUNT = 5;
+    private static final int REQUEST_DISCOVERY_PERMISSION = 0x3303;
+    private static final String PERMISSION_BLUETOOTH_SCAN = "android.permission.BLUETOOTH_SCAN";
+    private static final String PERMISSION_BLUETOOTH_CONNECT = "android.permission.BLUETOOTH_CONNECT";
+    private static final String TAG = "Zebra328Discovery";
 
     private BluetoothAdapter bluetoothAdapter;
     private ArrayAdapter<String> devicesArrayAdapter;
@@ -38,6 +50,10 @@ public class Zebra328PlusBTHDiscoveryActivity extends BaseActivity {
     private Button discoveryButton;
     private final ArrayList<BluetoothDevice> printerDevices = new ArrayList<>();
     private BluetoothDevice pendingPairingDevice;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private Runnable delayedDiscoveryRunnable;
+    private int discoveryRetryCount;
+    private boolean discoveryFailureShown;
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
         @Override
@@ -45,7 +61,7 @@ public class Zebra328PlusBTHDiscoveryActivity extends BaseActivity {
             String action = intent.getAction();
             if (BluetoothDevice.ACTION_FOUND.equals(action)) {
                 BluetoothDevice device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
-                if (device != null && device.getBondState() != BluetoothDevice.BOND_BONDED && isUnpairedPrinterCandidate(device)) {
+                if (device != null && isPrinterDevice(device)) {
                     addPrinterDevice(device);
                     discoveryTextTips.setText(R.string.discovery_printer_list);
                 }
@@ -72,6 +88,13 @@ public class Zebra328PlusBTHDiscoveryActivity extends BaseActivity {
                         && pendingPairingDevice != null
                         && pendingPairingDevice.getAddress().equals(device.getAddress())) {
                     pendingPairingDevice = null;
+                }
+            } else if (BluetoothAdapter.ACTION_STATE_CHANGED.equals(action)) {
+                int state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR);
+                if (state == BluetoothAdapter.STATE_ON
+                        && bluetoothAdapter != null
+                        && !bluetoothAdapter.isDiscovering()) {
+                    scheduleDiscoveryRetry(500);
                 }
             }
         }
@@ -129,8 +152,15 @@ public class Zebra328PlusBTHDiscoveryActivity extends BaseActivity {
         registerReceiver(receiver, filter);
         filter = new IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
         registerReceiver(receiver, filter);
+        filter = new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED);
+        registerReceiver(receiver, filter);
 
         initBluetoothAdapter();
+        if (savedInstanceState == null
+                && bluetoothAdapter != null
+                && bluetoothAdapter.isEnabled()) {
+            scheduleDiscoveryRetry(300);
+        }
     }
 
     private void returnSelectedDevice(BluetoothDevice device) {
@@ -146,6 +176,7 @@ public class Zebra328PlusBTHDiscoveryActivity extends BaseActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        cancelDelayedDiscovery();
         if (bluetoothAdapter != null) {
             bluetoothAdapter.cancelDiscovery();
         }
@@ -159,9 +190,29 @@ public class Zebra328PlusBTHDiscoveryActivity extends BaseActivity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode == BTHDiscoveryActivity.REQUEST_ENABLE_BT && resultCode == RESULT_OK) {
             initBluetoothAdapter();
+            scheduleDiscoveryRetry(500);
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (requestCode == REQUEST_DISCOVERY_PERMISSION) {
+            if (hasDiscoveryPermission()) {
+                discoveryRetryCount = 0;
+                discoveryFailureShown = false;
+                discoveryTextTips.setText("权限已授予，正在准备扫描...");
+                scheduleDiscoveryRetry(300);
+            } else {
+                updateDiscoveryState(false);
+                discoveryTextTips.setText("蓝牙扫描权限未全部授予，请到系统设置允许");
+                Toast.makeText(this, "蓝牙扫描权限未全部授予，请到系统设置允许",
+                        Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
     }
 
     private void initBluetoothAdapter() {
@@ -176,49 +227,158 @@ public class Zebra328PlusBTHDiscoveryActivity extends BaseActivity {
             Intent enableIntent = new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE);
             startActivityForResult(enableIntent, BTHDiscoveryActivity.REQUEST_ENABLE_BT);
         } else {
-            loadPairedDevicesOnly();
-        }
-    }
-
-    private void loadPairedDevicesOnly() {
-        devicesArrayAdapter.clear();
-        printerDevices.clear();
-        updateDiscoveryState(false);
-        discoveryTextTips.setVisibility(View.VISIBLE);
-        discoveryTextTips.setText(R.string.paired_printer_list);
-        Set<BluetoothDevice> pairedDevices = bluetoothAdapter.getBondedDevices();
-        if (pairedDevices == null || pairedDevices.isEmpty()) {
-            discoveryTextTips.setText(getString(R.string.paired_printer_list) + "：暂无");
-            return;
-        }
-        for (BluetoothDevice device : pairedDevices) {
-            if (isPrinterDevice(device)) {
-                addPrinterDevice(device);
-            }
+            devicesArrayAdapter.clear();
+            printerDevices.clear();
+            updateDiscoveryState(false);
+            discoveryTextTips.setVisibility(View.VISIBLE);
+            discoveryTextTips.setText("蓝牙已开启");
         }
     }
 
     private void discoveryAllBTHPrinterDevices() {
+        cancelDelayedDiscovery();
+        startDiscoveryAttempt(true);
+    }
+
+    private void startDiscoveryAttempt(boolean resetRetryCount) {
+        if (bluetoothAdapter == null || !bluetoothAdapter.isEnabled()) {
+            initBluetoothAdapter();
+            return;
+        }
+        if (!hasDiscoveryPermission()) {
+            requestDiscoveryPermission();
+            return;
+        }
+        if (bluetoothAdapter.getState() != BluetoothAdapter.STATE_ON) {
+            Log.i(TAG, "Bluetooth state is " + bluetoothAdapter.getState() + ", waiting for STATE_ON");
+            scheduleDiscoveryRetry(700);
+            return;
+        }
+        if (Build.VERSION.SDK_INT < 31 && !isLocationServiceEnabled()) {
+            Log.i(TAG, "Location service is disabled, waiting for user to enable location");
+            updateDiscoveryState(false);
+            discoveryTextTips.setText("请打开系统定位服务后重新查找打印机");
+            Toast.makeText(this, "请打开系统定位服务后重新查找打印机",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (resetRetryCount) {
+            discoveryRetryCount = 0;
+            discoveryFailureShown = false;
+        }
         updateDiscoveryState(true);
         discoveryTextTips.setVisibility(View.VISIBLE);
         discoveryTextTips.setText(getString(R.string.scanning));
         devicesArrayAdapter.clear();
         printerDevices.clear();
-        loadPairedDevicesOnly();
-        discoveryTextTips.setText(getString(R.string.scanning));
-        updateDiscoveryState(true);
         if (bluetoothAdapter.isDiscovering()) {
             bluetoothAdapter.cancelDiscovery();
+            scheduleDiscoveryRetry(450);
+            return;
         }
         try {
             boolean started = bluetoothAdapter.startDiscovery();
-            if (!started) {
-                updateDiscoveryState(false);
-                Toast.makeText(this, "无法开始扫描，请确认蓝牙已开启", Toast.LENGTH_LONG).show();
+            if (started) {
+                discoveryRetryCount = 0;
+                discoveryFailureShown = false;
+            } else {
+                Log.i(TAG, "startDiscovery returned false, state=" + bluetoothAdapter.getState());
+                scheduleDiscoveryRetry(Math.min(2000, 400 + discoveryRetryCount * 300L));
             }
         } catch (SecurityException e) {
+            Log.e(TAG, "startDiscovery SecurityException", e);
             updateDiscoveryState(false);
-            Toast.makeText(this, "缺少蓝牙扫描权限", Toast.LENGTH_LONG).show();
+            discoveryTextTips.setText("缺少蓝牙扫描权限，正在重新申请...");
+            requestDiscoveryPermission();
+        }
+    }
+
+    private void scheduleDiscoveryRetry(long delayMillis) {
+        cancelDelayedDiscovery();
+        if (discoveryRetryCount >= MAX_DISCOVERY_RETRY_COUNT) {
+            updateDiscoveryState(false);
+            discoveryTextTips.setText("无法开始扫描，请确认定位和蓝牙权限后重试");
+            if (!discoveryFailureShown) {
+                discoveryFailureShown = true;
+                Toast.makeText(this, "无法开始扫描，请确认定位和蓝牙权限后重试",
+                        Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
+        discoveryRetryCount++;
+        updateDiscoveryState(true);
+        discoveryTextTips.setText("正在准备扫描...");
+        delayedDiscoveryRunnable = () -> {
+            delayedDiscoveryRunnable = null;
+            startDiscoveryAttempt(false);
+        };
+        mainHandler.postDelayed(delayedDiscoveryRunnable, delayMillis);
+    }
+
+    private boolean hasDiscoveryPermission() {
+        boolean granted = ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH)
+                == PackageManager.PERMISSION_GRANTED
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_ADMIN)
+                == PackageManager.PERMISSION_GRANTED
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+        if (Build.VERSION.SDK_INT >= 31) {
+            granted &= ContextCompat.checkSelfPermission(this, PERMISSION_BLUETOOTH_CONNECT)
+                    == PackageManager.PERMISSION_GRANTED
+                    && ContextCompat.checkSelfPermission(this, PERMISSION_BLUETOOTH_SCAN)
+                    == PackageManager.PERMISSION_GRANTED;
+        }
+        return granted;
+    }
+
+    private boolean isLocationServiceEnabled() {
+        LocationManager locationManager =
+                (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+        if (locationManager == null) {
+            return false;
+        }
+        try {
+            return locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+                    || locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void requestDiscoveryPermission() {
+        ArrayList<String> permissions = new ArrayList<>();
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH)
+                != PackageManager.PERMISSION_GRANTED) {
+            permissions.add(Manifest.permission.BLUETOOTH);
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_ADMIN)
+                != PackageManager.PERMISSION_GRANTED) {
+            permissions.add(Manifest.permission.BLUETOOTH_ADMIN);
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+                != PackageManager.PERMISSION_GRANTED) {
+            permissions.add(Manifest.permission.ACCESS_FINE_LOCATION);
+        }
+        if (Build.VERSION.SDK_INT >= 31) {
+            if (ContextCompat.checkSelfPermission(this, PERMISSION_BLUETOOTH_CONNECT)
+                    != PackageManager.PERMISSION_GRANTED) {
+                permissions.add(PERMISSION_BLUETOOTH_CONNECT);
+            }
+            if (ContextCompat.checkSelfPermission(this, PERMISSION_BLUETOOTH_SCAN)
+                    != PackageManager.PERMISSION_GRANTED) {
+                permissions.add(PERMISSION_BLUETOOTH_SCAN);
+            }
+        }
+        if (!permissions.isEmpty()) {
+            ActivityCompat.requestPermissions(this,
+                    permissions.toArray(new String[0]), REQUEST_DISCOVERY_PERMISSION);
+        }
+    }
+
+    private void cancelDelayedDiscovery() {
+        if (delayedDiscoveryRunnable != null) {
+            mainHandler.removeCallbacks(delayedDiscoveryRunnable);
+            delayedDiscoveryRunnable = null;
         }
     }
 
@@ -258,18 +418,4 @@ public class Zebra328PlusBTHDiscoveryActivity extends BaseActivity {
         return false;
     }
 
-    private boolean isUnpairedPrinterCandidate(BluetoothDevice device) {
-        BluetoothClass bluetoothClass = device.getBluetoothClass();
-        if (bluetoothClass != null) {
-            int major = bluetoothClass.getMajorDeviceClass();
-            if (major == BluetoothClass.Device.Major.PHONE
-                    || major == BluetoothClass.Device.Major.COMPUTER
-                    || major == BluetoothClass.Device.Major.AUDIO_VIDEO
-                    || major == BluetoothClass.Device.Major.WEARABLE
-                    || major == BluetoothClass.Device.Major.HEALTH) {
-                return false;
-            }
-        }
-        return true;
-    }
 }

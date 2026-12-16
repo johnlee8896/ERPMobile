@@ -60,7 +60,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:text="左边距（dot）"
+            android:text="水平偏移（dot，负值左移）"
             android:textColor="#222222"
             android:textSize="14sp" />
 
@@ -69,6 +69,22 @@
             android:layout_width="match_parent"
             android:layout_height="40dp"
             android:inputType="number"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="内容缩放比例（%，100为自动适应）"
+            android:textColor="#222222"
+            android:textSize="14sp" />
+
+        <EditText
+            android:id="@+id/dialog_zebra328_scale_percent_edit_text"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:inputType="numberSigned"
             android:paddingLeft="10dp"
             android:paddingRight="10dp" />
 
@@ -88,13 +104,45 @@
             android:paddingLeft="10dp"
             android:paddingRight="10dp" />
 
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="打印前出纸长度（dot）"
+            android:textColor="#222222"
+            android:textSize="14sp" />
+
+        <EditText
+            android:id="@+id/dialog_zebra328_pre_feed_edit_text"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:inputType="number"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="标签间隙高度（dot，约16-24）"
+            android:textColor="#222222"
+            android:textSize="14sp" />
+
+        <EditText
+            android:id="@+id/dialog_zebra328_label_gap_edit_text"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:inputType="number"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp" />
+
         <CheckBox
             android:id="@+id/dialog_zebra328_continuous_paper_check_box"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:checked="true"
-            android:text="连续纸模式（不使用FORM，打印后直接走纸）"
+            android:checked="false"
+            android:text="连续纸模式（标签纸请取消勾选）"
             android:textColor="#222222"
             android:textSize="14sp" />
 
@@ -103,7 +151,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:textColor="#555555"
-            android:text="ZR328 2 英寸宽度参考值约 576 dot。连续纸建议出纸 120-160 dot。"
+            android:text="ZR328 最大打印宽度 576 dot。70mm宽、50mm高标签建议：宽576、高400、间隙24、前后走纸0。"
             android:textSize="13sp" />
 
     </LinearLayout>

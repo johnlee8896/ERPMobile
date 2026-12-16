@@ -160,7 +160,9 @@ public class PlanItemDetailNewActivity extends BaseActivity {
         appendLine(text, "产线", firstNonEmpty(wcName, plan.optString("WC_Name")));
         appendLine(text, "日期", plan.optString("MPI_Date"));
         int shift = plan.optInt("Shift_No", 0);
-        if (shift > 0) appendLine(text, "班次", shift == 1 ? "白班" : "晚班");
+        if (shift > 0) {
+            appendLine(text, "班次", shift == 1 ? "白班" : "晚班");
+        }
         appendLine(text, "型号", firstNonEmpty(
                 plan.optString("ModelCode"), plan.optString("ModelName")));
         appendLine(text, "版本", plan.optString("ModelVersion"));

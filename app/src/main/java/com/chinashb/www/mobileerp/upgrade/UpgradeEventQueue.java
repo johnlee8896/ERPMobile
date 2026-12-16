@@ -24,6 +24,7 @@ public class UpgradeEventQueue {
     public static final String EVENT_DOWNLOAD_PROGRESS = "DOWNLOAD_PROGRESS";
     public static final String EVENT_DOWNLOAD_SUCCESS = "DOWNLOAD_SUCCESS";
     public static final String EVENT_DOWNLOAD_FAILED = "DOWNLOAD_FAILED";
+    public static final String EVENT_DOWNLOAD_CANCELLED = "DOWNLOAD_CANCELLED";
     public static final String EVENT_INSTALL_STARTED = "INSTALL_STARTED";
     public static final String EVENT_INSTALL_SUCCESS = "INSTALL_SUCCESS";
 

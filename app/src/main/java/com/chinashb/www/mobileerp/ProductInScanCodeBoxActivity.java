@@ -359,6 +359,8 @@ public class ProductInScanCodeBoxActivity extends BaseActivity implements View.O
         if (commonSelectInputDialog == null) {
             commonSelectInputDialog = new CommonSelectInputDialog(ProductInScanCodeBoxActivity.this);
         }
+        // codex by john 2026-12-02 - 复用同一弹窗，切回单据号选择时恢复输入框和底部按钮。
+        commonSelectInputDialog.setSelectOnly(false);
         commonSelectInputDialog.show();
         commonSelectInputDialog.setOnViewClickListener(onViewClickListener);
         commonSelectInputDialog.setTitle("请选择或添加单据号");
@@ -511,6 +513,8 @@ public class ProductInScanCodeBoxActivity extends BaseActivity implements View.O
         if (commonSelectInputDialog == null) {
             commonSelectInputDialog = new CommonSelectInputDialog(ProductInScanCodeBoxActivity.this);
         }
+        // codex by john 2026-12-02 - 月份选择不需要输入框和底部按钮，隐藏后给小屏列表留出更多空间。
+        commonSelectInputDialog.setSelectOnly(true);
         commonSelectInputDialog.show();
 //        commonSelectInputDialog.setOnViewClickListener(onViewClickListener);
         commonSelectInputDialog.setOnViewClickListener(onMonthViewClickListener);

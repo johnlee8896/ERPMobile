@@ -13,6 +13,7 @@ import android.graphics.Color;
 import android.os.AsyncTask;
 import android.os.Build;
 import android.os.Bundle;
+import android.support.annotation.RequiresApi;
 import android.text.TextUtils;
 import android.util.Base64;
 import android.util.Log;
@@ -54,6 +55,7 @@ import java.util.List;
 public class Zebra328PlusDebugActivity extends BaseActivity implements View.OnClickListener {
     private static final String TAG = "Zebra328PlusDebug";
     private static final String ZR328_PREFS = "zebra328_calibration";
+    private static final int CALIBRATION_SETTINGS_VERSION = 3;
     private static final int REQUEST_PERMISSION_CODE = 0x3301;
     private static final int REQUEST_DISCOVER_PRINTER_CODE = 0x3302;
     private static final int TEST_MAX_SMLI_PRINT_COUNT = 5;
@@ -93,10 +95,13 @@ public class Zebra328PlusDebugActivity extends BaseActivity implements View.OnCl
     private boolean discoverAfterPermissionRequest;
     private int paperWidth = 576;
     private int labelHeight = 400;
-    private int printSpeed = 5;
+    private int printSpeed = 4;
     private int leftMargin = 0;
-    private int postFeed = 120;
-    private boolean continuousPaper = true;
+    private int scalePercent = 100;
+    private int postFeed = 0;
+    private int preFeed = 0;
+    private int labelGap = 24;
+    private boolean continuousPaper = false;
     private String selectedLabelType = LABEL_TYPE_CODES[0];
     private Bitmap currentLabelBitmap;
     private boolean batchTestMode = true;
@@ -387,8 +392,14 @@ public class Zebra328PlusDebugActivity extends BaseActivity implements View.OnCl
                 R.id.dialog_zebra328_print_speed_edit_text);
         EditText leftMarginEditText = dialogView.findViewById(
                 R.id.dialog_zebra328_left_margin_edit_text);
+        EditText scalePercentEditText = dialogView.findViewById(
+                R.id.dialog_zebra328_scale_percent_edit_text);
         EditText postFeedEditText = dialogView.findViewById(
                 R.id.dialog_zebra328_post_feed_edit_text);
+        EditText preFeedEditText = dialogView.findViewById(
+                R.id.dialog_zebra328_pre_feed_edit_text);
+        EditText labelGapEditText = dialogView.findViewById(
+                R.id.dialog_zebra328_label_gap_edit_text);
         CheckBox continuousPaperCheckBox = dialogView.findViewById(
                 R.id.dialog_zebra328_continuous_paper_check_box);
 
@@ -396,7 +407,10 @@ public class Zebra328PlusDebugActivity extends BaseActivity implements View.OnCl
         labelHeightEditText.setText(String.valueOf(labelHeight));
         printSpeedEditText.setText(String.valueOf(printSpeed));
         leftMarginEditText.setText(String.valueOf(leftMargin));
+        scalePercentEditText.setText(String.valueOf(scalePercent));
         postFeedEditText.setText(String.valueOf(postFeed));
+        preFeedEditText.setText(String.valueOf(preFeed));
+        labelGapEditText.setText(String.valueOf(labelGap));
         continuousPaperCheckBox.setChecked(continuousPaper);
 
         calibrationDialog = new AlertDialog.Builder(this)
@@ -408,13 +422,19 @@ public class Zebra328PlusDebugActivity extends BaseActivity implements View.OnCl
                     labelHeight = parseIntOrDefault(labelHeightEditText.getText().toString(), labelHeight);
                     printSpeed = parseIntOrDefault(printSpeedEditText.getText().toString(), printSpeed);
                     leftMargin = parseIntOrDefault(leftMarginEditText.getText().toString(), leftMargin);
+                    scalePercent = parseIntOrDefault(scalePercentEditText.getText().toString(), scalePercent);
                     postFeed = parseIntOrDefault(postFeedEditText.getText().toString(), postFeed);
+                    preFeed = parseIntOrDefault(preFeedEditText.getText().toString(), preFeed);
+                    labelGap = parseIntOrDefault(labelGapEditText.getText().toString(), labelGap);
                     continuousPaper = continuousPaperCheckBox.isChecked();
-                    paperWidth = clamp(paperWidth, 200, 1000);
+                    paperWidth = clamp(paperWidth, 200, 576);
                     labelHeight = clamp(labelHeight, 100, 3000);
                     printSpeed = clamp(printSpeed, 0, 5);
-                    leftMargin = clamp(leftMargin, 0, paperWidth / 2);
+                    leftMargin = clamp(leftMargin, -paperWidth / 2, paperWidth / 2);
+                    scalePercent = clamp(scalePercent, 60, 140);
                     postFeed = clamp(postFeed, 0, 1000);
+                    preFeed = clamp(preFeed, 0, 1000);
+                    labelGap = clamp(labelGap, 0, 400);
                     saveCalibrationSettings();
                     updateCalibrationStatus();
                     Toast.makeText(this, "纸张校准参数已保存", Toast.LENGTH_SHORT).show();
@@ -432,11 +452,27 @@ public class Zebra328PlusDebugActivity extends BaseActivity implements View.OnCl
 
     private void loadCalibrationSettings() {
         SharedPreferences preferences = getSharedPreferences(ZR328_PREFS, MODE_PRIVATE);
+        int savedVersion = preferences.getInt("calibrationSettingsVersion", 1);
+        if (savedVersion < CALIBRATION_SETTINGS_VERSION) {
+            preferences.edit()
+                    .putInt("calibrationSettingsVersion", CALIBRATION_SETTINGS_VERSION)
+                    .remove("paperWidth")
+                    .remove("labelHeight")
+                    .remove("printSpeed")
+                    .remove("leftMargin")
+                    .remove("scalePercent")
+                    .remove("postFeed")
+                    .remove("continuousPaper")
+                    .apply();
+        }
         paperWidth = preferences.getInt("paperWidth", paperWidth);
         labelHeight = preferences.getInt("labelHeight", labelHeight);
         printSpeed = preferences.getInt("printSpeed", printSpeed);
         leftMargin = preferences.getInt("leftMargin", leftMargin);
+        scalePercent = preferences.getInt("scalePercent", scalePercent);
         postFeed = preferences.getInt("postFeed", postFeed);
+        preFeed = preferences.getInt("preFeed", preFeed);
+        labelGap = preferences.getInt("labelGap", labelGap);
         continuousPaper = preferences.getBoolean("continuousPaper", continuousPaper);
         batchTestMode = preferences.getBoolean("batchTestMode", batchTestMode);
         normalizeCalibrationSettings();
@@ -445,22 +481,29 @@ public class Zebra328PlusDebugActivity extends BaseActivity implements View.OnCl
     private void saveCalibrationSettings() {
         getSharedPreferences(ZR328_PREFS, MODE_PRIVATE)
                 .edit()
+                .putInt("calibrationSettingsVersion", CALIBRATION_SETTINGS_VERSION)
                 .putInt("paperWidth", paperWidth)
                 .putInt("labelHeight", labelHeight)
                 .putInt("printSpeed", printSpeed)
                 .putInt("leftMargin", leftMargin)
+                .putInt("scalePercent", scalePercent)
                 .putInt("postFeed", postFeed)
+                .putInt("preFeed", preFeed)
+                .putInt("labelGap", labelGap)
                 .putBoolean("continuousPaper", continuousPaper)
                 .putBoolean("batchTestMode", batchTestMode)
                 .apply();
     }
 
     private void normalizeCalibrationSettings() {
-        paperWidth = clamp(paperWidth, 200, 1000);
+        paperWidth = clamp(paperWidth, 200, 576);
         labelHeight = clamp(labelHeight, 100, 3000);
         printSpeed = clamp(printSpeed, 0, 5);
-        leftMargin = clamp(leftMargin, 0, paperWidth / 2);
+        leftMargin = clamp(leftMargin, -paperWidth / 2, paperWidth / 2);
+        scalePercent = clamp(scalePercent, 60, 140);
         postFeed = clamp(postFeed, 0, 1000);
+        preFeed = clamp(preFeed, 0, 1000);
+        labelGap = clamp(labelGap, 0, 400);
     }
 
     private void updateCalibrationStatus() {
@@ -468,8 +511,29 @@ public class Zebra328PlusDebugActivity extends BaseActivity implements View.OnCl
                 + " 高=" + labelHeight
                 + " 速度=" + printSpeed
                 + " 左边距=" + leftMargin
-                + " 出纸=" + postFeed
+                + " 缩放=" + scalePercent + "%"
+                + " 前走纸=" + preFeed
+                + " 后走纸=" + postFeed
+                + " 标签间隙=" + labelGap
                 + " 连续纸=" + continuousPaper);
+    }
+
+    private int getLabelPageHeight() {
+        if (continuousPaper) {
+            return labelHeight;
+        }
+        // CPCL label height is measured from gap to gap minus 12 dots at 203 dpi.
+        return Math.max(100, labelHeight + labelGap - 12);
+    }
+
+    private String configureMediaSettings() {
+        int mediaTypeRet = printer.sgdSet("media.type", continuousPaper ? "journal" : "label");
+        int senseModeRet = printer.sgdSet("media.sense_mode", continuousPaper ? "bar" : "gap");
+        int feedLengthRet = printer.sgdSet("media.feed_length",
+                String.valueOf(continuousPaper ? labelHeight : labelHeight + labelGap));
+        int tofRet = continuousPaper ? 0 : printer.sgdSet("media.tof", "0");
+        return "媒体配置=" + mediaTypeRet + "," + senseModeRet + ","
+                + feedLengthRet + "," + tofRet;
     }
 
     private void printCalibrationLabel() {
@@ -480,18 +544,20 @@ public class Zebra328PlusDebugActivity extends BaseActivity implements View.OnCl
         showProgressDialog("正在打印校准标签，请稍后");
         new Thread(() -> {
             clearPrinterJobs();
+            String mediaConfig = configureMediaSettings();
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             int speedRet = printer.cpcl.SetSpeed(printSpeed, out);
-            int createRet = printer.cpcl.CreateLabel(0, 200, 200, labelHeight, 1, out);
+            int createRet = printer.cpcl.CreateLabel(0, 200, 200, getLabelPageHeight(), 1, out);
             int widthRet = printer.cpcl.SetPageWidth(paperWidth, out);
             int boxRet = printer.cpcl.AddBox(0, 0, paperWidth, labelHeight, 2, out);
             int textRet = printer.cpcl.AddText("7", 0, leftMargin + 8, 20, 0,
                     "W=" + paperWidth + " H=" + labelHeight + " S=" + printSpeed, out);
-            int postFeedRet = printer.cpcl.PostFeed(postFeed, out);
+            int preFeedRet = printer.cpcl.PreFeed(preFeed, out);
+            int postFeedRet = printer.cpcl.PostFeed(continuousPaper ? postFeed : 0, out);
             int formRet = continuousPaper ? 0 : printer.cpcl.Form(out);
             int printRet = printer.cpcl.Print(out);
             int writeRet = speedRet < 0 || createRet < 0 || widthRet < 0
-                    || boxRet < 0 || textRet < 0 || postFeedRet < 0
+                    || boxRet < 0 || textRet < 0 || preFeedRet < 0 || postFeedRet < 0
                     || formRet < 0 || printRet < 0
                     ? -1 : printer.write(out);
             String status = writeRet == 0 ? queryPrinterStatus() : printer.getLastError();
@@ -499,8 +565,9 @@ public class Zebra328PlusDebugActivity extends BaseActivity implements View.OnCl
             final String finalStatus = status;
             final String detail = "校准指令=" + speedRet + "," + createRet + ","
                     + widthRet + "," + boxRet + "," + textRet + ","
-                    + postFeedRet + "," + formRet + "," + printRet
+                    + preFeedRet + "," + postFeedRet + "," + formRet + "," + printRet
                     + " 发送=" + writeRet
+                    + " " + mediaConfig
                     + (writeRet == 0 ? " 状态=" + status : "");
             runOnUiThread(() -> {
                 dismissProgressDialog();
@@ -629,26 +696,107 @@ public class Zebra328PlusDebugActivity extends BaseActivity implements View.OnCl
         if (sourceBitmap == null) {
             return null;
         }
-        int contentWidth = Math.max(100, paperWidth - leftMargin * 2);
-        int contentHeight = Math.max(100, labelHeight - 20);
-        float scale = Math.min(
-                contentWidth * 1f / sourceBitmap.getWidth(),
-                contentHeight * 1f / sourceBitmap.getHeight());
-        scale = Math.min(1f, scale);
-        int scaledWidth = Math.max(1, Math.round(sourceBitmap.getWidth() * scale));
-        int scaledHeight = Math.max(1, Math.round(sourceBitmap.getHeight() * scale));
+        sourceBitmap = trimOuterWhiteBorder(sourceBitmap);
+        float fitScale = Math.min(
+                paperWidth * 1f / sourceBitmap.getWidth(),
+                labelHeight * 1f / sourceBitmap.getHeight());
+        float finalScale = fitScale * Math.max(0.6f, scalePercent / 100f);
+        int scaledWidth = Math.max(1, Math.round(sourceBitmap.getWidth() * finalScale));
+        int scaledHeight = Math.max(1, Math.round(sourceBitmap.getHeight() * finalScale));
         Bitmap scaledBitmap = Bitmap.createScaledBitmap(sourceBitmap, scaledWidth, scaledHeight, true);
         Bitmap canvasBitmap = Bitmap.createBitmap(paperWidth, labelHeight, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(canvasBitmap);
         canvas.drawColor(Color.WHITE);
-        int left = leftMargin + (paperWidth - leftMargin * 2 - scaledWidth) / 2;
-        int top = Math.max(10, (labelHeight - scaledHeight) / 2);
+        int[] inkBounds = findInkBounds(scaledBitmap);
+        int contentCenterX = inkBounds == null
+                ? scaledWidth / 2
+                : (inkBounds[0] + inkBounds[2]) / 2;
+        int contentCenterY = inkBounds == null
+                ? scaledHeight / 2
+                : (inkBounds[1] + inkBounds[3]) / 2;
+        int maxHorizontalShift = Math.max(0, paperWidth - scaledWidth);
+        int horizontalShift = clamp(leftMargin, -maxHorizontalShift, maxHorizontalShift);
+        int left = paperWidth / 2 - contentCenterX + horizontalShift;
+        int top = labelHeight / 2 - contentCenterY;
+        int minLeft = Math.min(0, paperWidth - scaledWidth);
+        int maxLeft = Math.max(0, paperWidth - scaledWidth);
+        int minTop = Math.min(0, labelHeight - scaledHeight);
+        int maxTop = Math.max(0, labelHeight - scaledHeight);
+        left = clamp(left, minLeft, maxLeft);
+        top = clamp(top, minTop, maxTop);
         canvas.drawBitmap(scaledBitmap, left, top, null);
         return canvasBitmap;
     }
 
+    private Bitmap trimOuterWhiteBorder(Bitmap sourceBitmap) {
+        if (sourceBitmap == null || sourceBitmap.getWidth() <= 4 || sourceBitmap.getHeight() <= 4) {
+            return sourceBitmap;
+        }
+        int[] inkBounds = findInkBounds(sourceBitmap);
+        if (inkBounds == null) {
+            return sourceBitmap;
+        }
+        int safePadding = 2;
+        int minX = Math.max(0, inkBounds[0] - safePadding);
+        int minY = Math.max(0, inkBounds[1] - safePadding);
+        int maxX = Math.min(sourceBitmap.getWidth() - 1, inkBounds[2] + safePadding);
+        int maxY = Math.min(sourceBitmap.getHeight() - 1, inkBounds[3] + safePadding);
+        int cropWidth = maxX - minX + 1;
+        int cropHeight = maxY - minY + 1;
+        if (cropWidth <= 0 || cropHeight <= 0) {
+            return sourceBitmap;
+        }
+        try {
+            return Bitmap.createBitmap(sourceBitmap, minX, minY, cropWidth, cropHeight);
+        } catch (Exception e) {
+            return sourceBitmap;
+        }
+    }
+
+    private int[] findInkBounds(Bitmap bitmap) {
+        if (bitmap == null || bitmap.getWidth() <= 4 || bitmap.getHeight() <= 4) {
+            return null;
+        }
+        int width = bitmap.getWidth();
+        int height = bitmap.getHeight();
+        int[] pixels = new int[width * height];
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height);
+        int minX = width;
+        int minY = height;
+        int maxX = -1;
+        int maxY = -1;
+        for (int y = 0; y < height; y++) {
+            int rowStart = y * width;
+            for (int x = 0; x < width; x++) {
+                int color = pixels[rowStart + x];
+                if (Color.alpha(color) > 8
+                        && (Color.red(color) < 248
+                        || Color.green(color) < 248
+                        || Color.blue(color) < 248)) {
+                    if (x < minX) {
+                        minX = x;
+                    }
+                    if (x > maxX) {
+                        maxX = x;
+                    }
+                    if (y < minY) {
+                        minY = y;
+                    }
+                    if (y > maxY) {
+                        maxY = y;
+                    }
+                }
+            }
+        }
+        if (maxX < 0 || maxY < 0) {
+            return null;
+        }
+        return new int[]{minX, minY, maxX, maxY};
+    }
+
     private int writeCpclLabelBitmap(Bitmap sourceBitmap) {
         clearPrinterJobs();
+        String mediaConfig = configureMediaSettings();
         Bitmap preparedBitmap = prepareLabelBitmapForZebra328(sourceBitmap);
         if (preparedBitmap == null) {
             return -1;
@@ -659,21 +807,22 @@ public class Zebra328PlusDebugActivity extends BaseActivity implements View.OnCl
         int speedRet = printer.cpcl.SetSpeed(printSpeed, out);
         int densityRet = printer.cpcl.SetDensity(75, out);
         int createRet = printer.cpcl.CreateLabel(0, 200, 200,
-                preparedBitmap.getHeight(), 1, out);
+                getLabelPageHeight(), 1, out);
         int widthRet = printer.cpcl.SetPageWidth(preparedBitmap.getWidth(), out);
         int imageRet = printer.cpcl.AddBitmapImage(0, 0, widthBytes,
                 preparedBitmap.getHeight(), 0, raster, out);
-        int postFeedRet = printer.cpcl.PostFeed(postFeed, out);
+        int preFeedRet = printer.cpcl.PreFeed(preFeed, out);
+        int postFeedRet = printer.cpcl.PostFeed(continuousPaper ? postFeed : 0, out);
         int formRet = continuousPaper ? 0 : printer.cpcl.Form(out);
         int printRet = printer.cpcl.Print(out);
         if (speedRet < 0 || densityRet < 0 || createRet < 0
-                || widthRet < 0 || imageRet < 0 || postFeedRet < 0
+                || widthRet < 0 || imageRet < 0 || preFeedRet < 0 || postFeedRet < 0
                 || formRet < 0 || printRet < 0) {
             return -1;
         }
         int ret = printer.write(out);
         Log.i(TAG, "label image bytes=" + out.size() + ",write=" + ret
-                + ",error=" + printer.getLastError());
+                + ",error=" + printer.getLastError() + "," + mediaConfig);
         return ret;
     }
 
@@ -829,6 +978,7 @@ public class Zebra328PlusDebugActivity extends BaseActivity implements View.OnCl
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
     }
 
+    @RequiresApi(api = Build.VERSION_CODES.JELLY_BEAN)
     @Override
     protected void onDestroy() {
         super.onDestroy();

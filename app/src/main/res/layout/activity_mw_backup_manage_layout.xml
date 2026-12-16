@@ -28,16 +28,29 @@
             android:layout_height="match_parent"
             android:layout_weight="1"
             android:ellipsize="end"
-            android:gravity="center_vertical"
+            android:gravity="center"
             android:singleLine="true"
             android:text="备料管理页面"
             android:textColor="@color/black"
             android:textSize="@dimen/text_size_17" />
 
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/mw_backup_action_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingLeft="@dimen/dimen_size_5"
+        android:paddingTop="@dimen/dimen_size_5"
+        android:paddingRight="@dimen/dimen_size_5"
+        android:paddingBottom="@dimen/dimen_size_5">
+
         <Button
             android:id="@+id/mw_backup_title_select_all_button"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
             android:layout_marginRight="@dimen/dimen_size_5"
             android:background="@drawable/shape_conner_blue_button_bg"
             android:text="全选"
@@ -45,24 +58,27 @@
 
         <Button
             android:id="@+id/mw_backup_extra_out_button"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
             android:layout_marginRight="@dimen/dimen_size_5"
             android:background="@drawable/shape_conner_blue_button_bg"
             android:text="额外出库"
             android:textSize="15sp"
-            android:visibility="gone" />
+            android:enabled="false" />
 
         <Button
             android:id="@+id/mw_backup_title_confirm_Button"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
             android:layout_marginRight="@dimen/dimen_size_10"
             android:background="@drawable/shape_conner_blue_button_bg"
             android:text="一键出库"
             android:textSize="15sp" />
 
     </LinearLayout>
+
     <com.chinashb.www.mobileerp.widget.CustomRecyclerView
         android:id="@+id/mw_backup_recyclerView"
         android:layout_width="match_parent"

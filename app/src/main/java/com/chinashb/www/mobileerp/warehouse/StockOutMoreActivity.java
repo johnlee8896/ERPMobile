@@ -179,8 +179,14 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
         selectDateButton.setText(UnitFormatUtil.formatTimeToDayChinese(System.currentTimeMillis()));
 
         btnExecuteBackUp.setOnClickListener(v -> {
-            HandleWarehouseBackupAsyncTask task = new HandleWarehouseBackupAsyncTask() ;
-            task.execute();
+            PlanDateReminderHelper.confirmIfNeeded(
+                    StockOutMoreActivity.this,
+                    mpiWcBean,
+                    () -> {
+                        HandleWarehouseBackupAsyncTask task = new HandleWarehouseBackupAsyncTask();
+                        task.execute();
+                    },
+                    null);
         });
 
         btnQueryBackUp.setOnClickListener(v -> {
@@ -254,8 +260,14 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
         if (boxItemEntityList.size() > 0) {
             if (UserSingleton.get().getHRID() > 0 && !TextUtils.isEmpty(UserSingleton.get().getHRName())){
 
-                AsyncExeWarehouseOut task = new AsyncExeWarehouseOut();
-                task.execute();
+                PlanDateReminderHelper.confirmIfNeeded(
+                        StockOutMoreActivity.this,
+                        mpiWcBean,
+                        () -> {
+                            AsyncExeWarehouseOut task = new AsyncExeWarehouseOut();
+                            task.execute();
+                        },
+                        null);
             }else{
                 CommAlertDialog.DialogBuilder builder = new CommAlertDialog.DialogBuilder(StockOutMoreActivity.this)
                         .setTitle("").setMessage("您当前程序账号有误，需重新登录！").setOperationResult(false)
@@ -361,15 +373,9 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
                         lastProcessedBarcode = content;
                         lastProcessedBarcodeTime = System.currentTimeMillis();
                         inputEditText.setText("");
-                        PlanDateReminderHelper.confirmIfNeeded(
-                                StockOutMoreActivity.this,
-                                mpiWcBean,
-                                () -> {
-                                    scanedString = content;
-                                    isProcessingScan = true;
-                                    new GetIssueMoreBoxAsyncTask().execute();
-                                },
-                                () -> inputEditText.setText(""));
+                        scanedString = content;
+                        isProcessingScan = true;
+                        new GetIssueMoreBoxAsyncTask().execute();
                     }
                 }
             }

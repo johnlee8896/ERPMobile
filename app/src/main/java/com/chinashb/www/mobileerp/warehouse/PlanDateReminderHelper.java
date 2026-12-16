@@ -12,11 +12,18 @@ import com.chinashb.www.mobileerp.widget.OnDialogViewClickListener;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * codex by john 2026-11-25 - 计划日期不是当天时的出库确认提示
  */
 public class PlanDateReminderHelper {
+
+    private static final Pattern MICROSOFT_DATE_PATTERN =
+            Pattern.compile("/Date\\((\\d+)(?:[+-]\\d+)?\\)/");
+    private static final Pattern STANDARD_DATE_PATTERN =
+            Pattern.compile("(\\d{4})[-/](\\d{1,2})[-/](\\d{1,2})");
 
     private PlanDateReminderHelper() {
     }
@@ -61,9 +68,24 @@ public class PlanDateReminderHelper {
             return "";
         }
         String value = raw.trim();
-        if (value.length() >= 10) {
-            value = value.substring(0, 10);
+        Matcher microsoftDate = MICROSOFT_DATE_PATTERN.matcher(value);
+        if (microsoftDate.find()) {
+            try {
+                long timestamp = Long.parseLong(microsoftDate.group(1));
+                return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(timestamp));
+            } catch (NumberFormatException ignored) {
+            }
         }
-        return value.replace('/', '-');
+        Matcher standardDate = STANDARD_DATE_PATTERN.matcher(value);
+        if (standardDate.find()) {
+            try {
+                int year = Integer.parseInt(standardDate.group(1));
+                int month = Integer.parseInt(standardDate.group(2));
+                int day = Integer.parseInt(standardDate.group(3));
+                return String.format(Locale.US, "%04d-%02d-%02d", year, month, day);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return "";
     }
 }

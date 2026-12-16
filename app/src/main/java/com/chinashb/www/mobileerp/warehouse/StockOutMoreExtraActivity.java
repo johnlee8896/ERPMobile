@@ -224,9 +224,18 @@ public class StockOutMoreExtraActivity extends BaseActivity {
             return;
         }
 
-        isExecutingOut = true;
-        AsyncExeWarehouseOut task = new AsyncExeWarehouseOut();
-        task.execute();
+        PlanDateReminderHelper.confirmIfNeeded(
+                StockOutMoreExtraActivity.this,
+                themw,
+                () -> {
+                    if (isExecutingOut) {
+                        return;
+                    }
+                    isExecutingOut = true;
+                    AsyncExeWarehouseOut task = new AsyncExeWarehouseOut();
+                    task.execute();
+                },
+                null);
     }
 
     // codex by john 2026-08-31 15:49 - 额外领料备料提交，走通用备料方法（与 StockOutMoreActivity 的 HandleWarehouseBackupAsyncTask 一致）
@@ -243,9 +252,18 @@ public class StockOutMoreExtraActivity extends BaseActivity {
             ToastUtil.showFailureShort("额外领料，请选择备注！");
             return;
         }
-        isExecutingBackup = true;
-        AsyncExeWarehouseBackup task = new AsyncExeWarehouseBackup();
-        task.execute();
+        PlanDateReminderHelper.confirmIfNeeded(
+                StockOutMoreExtraActivity.this,
+                themw,
+                () -> {
+                    if (isExecutingBackup) {
+                        return;
+                    }
+                    isExecutingBackup = true;
+                    AsyncExeWarehouseBackup task = new AsyncExeWarehouseBackup();
+                    task.execute();
+                },
+                null);
     }
 
     private void refreshIssueMoreExtraList() {
@@ -323,16 +341,10 @@ public class StockOutMoreExtraActivity extends BaseActivity {
                         lastProcessedBarcode = result;
                         lastProcessedBarcodeTime = System.currentTimeMillis();
                         inputEditText.setText("");
-                        PlanDateReminderHelper.confirmIfNeeded(
-                                StockOutMoreExtraActivity.this,
-                                themw,
-                                () -> {
-                                    isProcessingScan = true;
-                                    scanstring = result;
-                                    scanCodeList.add(result);
-                                    new GetIssueMoreExtraBoxAsyncTask().execute();
-                                },
-                                () -> inputEditText.setText(""));
+                        isProcessingScan = true;
+                        scanstring = result;
+                        scanCodeList.add(result);
+                        new GetIssueMoreExtraBoxAsyncTask().execute();
                     }
                 }
             }

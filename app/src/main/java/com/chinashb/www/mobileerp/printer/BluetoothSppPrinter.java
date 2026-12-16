@@ -61,7 +61,7 @@ public class BluetoothSppPrinter implements PrinterBase {
             BluetoothDevice device = adapter.getRemoteDevice(macAddress);
             BluetoothSocket candidate = device.createInsecureRfcommSocketToServiceRecord(SPP_UUID);
             String connectionMethod = "insecure";
-            if (!connectSocket(candidate)) {
+            if (!connectSocket(candidate) || !probeSocket(candidate)) {
                 try {
                     candidate.close();
                 } catch (Exception ignored) {
@@ -69,7 +69,7 @@ public class BluetoothSppPrinter implements PrinterBase {
                 candidate = device.createRfcommSocketToServiceRecord(SPP_UUID);
                 connectionMethod = "secure";
             }
-            if (!connectSocket(candidate)) {
+            if (!connectSocket(candidate) || !probeSocket(candidate)) {
                 try {
                     candidate.close();
                 } catch (Exception ignored) {
@@ -77,12 +77,12 @@ public class BluetoothSppPrinter implements PrinterBase {
                 candidate = createRfcommChannel(device, 1);
                 connectionMethod = "rfcomm-channel-1";
             }
-            if (!connectSocket(candidate)) {
+            if (!connectSocket(candidate) || !probeSocket(candidate)) {
                 try {
                     candidate.close();
                 } catch (Exception ignored) {
                 }
-                lastError = "蓝牙连接超时或未配对";
+                lastError = "蓝牙连接超时、未配对或通道不可用";
                 return -1;
             }
             socket = candidate;
@@ -96,6 +96,38 @@ public class BluetoothSppPrinter implements PrinterBase {
             lastError = "蓝牙连接异常：" + e.getMessage();
             Log.e(TAG, "open failed", e);
             return -1;
+        }
+    }
+
+    private boolean probeSocket(BluetoothSocket candidate) {
+        if (candidate == null || !candidate.isConnected()) {
+            return false;
+        }
+        try {
+            OutputStream probeOutput = candidate.getOutputStream();
+            probeOutput.write(new byte[]{0x1B, 'h'});
+            probeOutput.flush();
+            sleepQuietly(120);
+            InputStream probeInput = candidate.getInputStream();
+            while (probeInput.available() > 0) {
+                byte[] buffer = new byte[Math.min(probeInput.available(), 1024)];
+                int read = probeInput.read(buffer);
+                if (read <= 0) {
+                    break;
+                }
+            }
+            return true;
+        } catch (Exception e) {
+            Log.e(TAG, "probe write failed", e);
+            return false;
+        }
+    }
+
+    private void sleepQuietly(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 

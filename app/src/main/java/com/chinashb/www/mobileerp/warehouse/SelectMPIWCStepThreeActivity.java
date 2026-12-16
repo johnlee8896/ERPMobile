@@ -356,7 +356,7 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
 ////                    "Where M.Deleted=0 And M.WC_ID=" + selectWorkCenter.getWC_ID() + " And MPI_Date=" + CommonUtil.SqlDate(showdate) + "  and allow_iss=1" +
 //                    " Order By PShift_ID, Shift_No";
             //2026-03-06 john 关联计划员
-            String sql = "Select M.Item_ID,M.MPIWC_ID,dbo.get_mw_plan_show_name(mpiwc_ID) As MwName,dbo.get_mw_plan_show_name_html(mpiwc_ID) As HtmlMwName, M.MPI_Remark ,HR.HR_Name "  +
+            String sql = "Select M.Item_ID,M.MPIWC_ID,M.MPI_Date,dbo.get_mw_plan_show_name(mpiwc_ID) As MwName,dbo.get_mw_plan_show_name_html(mpiwc_ID) As HtmlMwName, M.MPI_Remark ,HR.HR_Name "  +
                     "From MPI_WC As M Inner Join HR on HR.HR_ID = M.Editor " +
                     "Where M.Deleted=0 And M.WC_ID=" + selectWorkCenter.getWC_ID() + " And MPI_Date=" + CommonUtil.SqlDate(showdate) + (bu_option_mp_bom  ? " and allow_iss=1" : " ") +
 //                    "Where M.Deleted=0 And M.WC_ID=" + selectWorkCenter.getWC_ID() + " And MPI_Date=" + CommonUtil.SqlDate(showdate) + "  and allow_iss=1" +
