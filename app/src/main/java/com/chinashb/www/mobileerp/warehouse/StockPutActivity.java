@@ -408,7 +408,7 @@ public class StockPutActivity extends BaseActivity {
                 } else {
                     txtMW.setText(scanresult.getMwName());
                     IssuedItemList = planInnerDetailEntityList;
-                    issuedItemAdapter = new IssuedItemAdapter(StockPutActivity.this, IssuedItemList);
+                    issuedItemAdapter = new IssuedItemAdapter(StockPutActivity.this, IssuedItemList, scanresult.getMPIWC_ID());
                     issuedItemRecyclerView.setAdapter(issuedItemAdapter);
                 }
 
@@ -425,11 +425,13 @@ public class StockPutActivity extends BaseActivity {
 
     private class AsyncShowIssuedMW extends AsyncTask<String, Void, Void> {
         List<PlanInnerDetailEntity> planInnerDetailEntityList;
+        private long loadedPlanId;
 
         @Override
         protected Void doInBackground(String... params) {
             if (mpiWcBean != null) {
-                planInnerDetailEntityList = WebServiceUtil.opGetMWIssedItems(mpiWcBean.getMPIWC_ID());
+                loadedPlanId = mpiWcBean.getMPIWC_ID();
+                planInnerDetailEntityList = WebServiceUtil.opGetMWIssedItems(loadedPlanId);
             } else {
 
             }
@@ -447,7 +449,7 @@ public class StockPutActivity extends BaseActivity {
             //tv.setText(fahren + "∞ F");
             if (planInnerDetailEntityList != null) {
                 IssuedItemList = planInnerDetailEntityList;
-                issuedItemAdapter = new IssuedItemAdapter(StockPutActivity.this, IssuedItemList);
+                issuedItemAdapter = new IssuedItemAdapter(StockPutActivity.this, IssuedItemList, loadedPlanId);
                 issuedItemRecyclerView.setAdapter(issuedItemAdapter);
             }
             //pbScan.setVisibility(View.INVISIBLE);

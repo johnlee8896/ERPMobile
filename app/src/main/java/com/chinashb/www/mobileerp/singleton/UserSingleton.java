@@ -24,6 +24,8 @@ public class UserSingleton {
     private String HRNO;
     private String HR_IDCardNO;
     private boolean stockPermit = false;
+    // Codex by - John - 2026-12-17 - 只在本人密码登录的进程内存保留原传输格式，不写偏好或日志。
+    private volatile String[] stockPutCredentials;
     //// TODO: 5/6/25  全局变量，给查冻结备注使用
     private int itemID;
 
@@ -124,8 +126,22 @@ public class UserSingleton {
     }
 
     public UserSingleton setHRID(int HRID) {
+        if (this.HRID != HRID) clearStockPutCredentials();
         this.HRID = HRID;
         return this;
+    }
+
+    public void setStockPutCredentials(String encryptedName, String encryptedPassword) {
+        stockPutCredentials = new String[]{encryptedName, encryptedPassword};
+    }
+
+    public String[] getStockPutCredentials() {
+        String[] credentials = stockPutCredentials;
+        return credentials == null ? null : credentials.clone();
+    }
+
+    public void clearStockPutCredentials() {
+        stockPutCredentials = null;
     }
 
     public HashMap<Integer, String> getDepartmentMap() {

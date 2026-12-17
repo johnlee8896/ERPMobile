@@ -9,6 +9,7 @@ import android.support.v7.widget.LinearLayoutManager;
 import android.support.v7.widget.RecyclerView;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -30,8 +31,12 @@ import com.chinashb.www.mobileerp.widget.CustomRecyclerView;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.io.Serializable;
 import java.lang.reflect.Type;
+import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -90,10 +95,28 @@ public class QueryStockDialog extends BaseDialog {
     }
 
     public void initiateView(int item_id) {
+        initiateView(item_id, 0L);
+    }
+
+    // Codex by - John - 2026-12-17 - 投料页按当前工单生产日加载汇总，库存和明细分别查询。
+    public void initiateView(int item_id, long stockPutPlanId) {
         currentItemId = item_id;
         DialogAsyncQueryProductInv asynTask = new DialogAsyncQueryProductInv();
         asynTask.execute(item_id + "");
-        new LineUsageAsyncTask().execute((long) item_id);
+        if (stockPutPlanId <= 0) {
+            new LineUsageAsyncTask().execute((long) item_id);
+            return;
+        }
+        // 旧库存列表固定260dp，只有一条时也会挤压下方明细；投料入口为两个可滚动区分别留空间。
+        android.util.DisplayMetrics metrics = context.getResources().getDisplayMetrics();
+        recyclerView.getLayoutParams().height = Math.min(Math.round(150 * metrics.density), metrics.heightPixels / 4);
+        lineUsageRecyclerView.getLayoutParams().height = Math.min(Math.round(180 * metrics.density), metrics.heightPixels / 3);
+        emptyManagerView.getLayoutParams().height = Math.round(80 * metrics.density);
+        recyclerView.requestLayout();
+        lineUsageRecyclerView.requestLayout();
+        lineUsageTitleTextView.setText("该物料线别投料明细（查询中）");
+        lineUsageRecyclerView.setAdapter(new StockPutSummaryAdapter(new ArrayList<>()));
+        new StockPutSummaryTask().executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR, stockPutPlanId, (long) item_id);
     }
 
     private void configDialog(int gravity) {
@@ -167,6 +190,100 @@ public class QueryStockDialog extends BaseDialog {
         protected void onProgressUpdate(Void... values) {
         }
 
+    }
+
+    private class StockPutSummaryTask extends AsyncTask<Long, Void, List<String>> {
+        private String errorMessage = "投料明细查询失败";
+
+        @Override
+        protected List<String> doInBackground(Long... ids) {
+            String[] credentials = UserSingleton.get().getStockPutCredentials();
+            if (credentials == null || android.text.TextUtils.isEmpty(credentials[0])
+                    || android.text.TextUtils.isEmpty(credentials[1])) {
+                errorMessage = "请使用账号密码登录后查看投料明细";
+                return null;
+            }
+            if (UserSingleton.get().getUserInfo() == null) return null;
+            try {
+                JSONObject request = new JSONObject();
+                request.put("Bu_ID", UserSingleton.get().getUserInfo().getBu_ID());
+                request.put("MW_ID", ids[0]);
+                request.put("Item_ID", ids[1]);
+                WsResult response = WebServiceUtil.opAndroidStockPutLineIssueSummary(
+                        credentials[0], credentials[1], request.toString());
+                if (response == null) return null;
+                if (!response.getResult()) {
+                    String message = response.getErrorInfo();
+                    if (message != null && !message.trim().isEmpty()) errorMessage = message;
+                    return null;
+                }
+                JSONArray rows = new JSONObject(response.getInfo()).getJSONArray("Rows");
+                List<String> display = new ArrayList<>();
+                for (int index = 0; index < rows.length(); index++) {
+                    JSONObject row = rows.getJSONObject(index);
+                    display.add(row.getString("LineName") + " " + row.getString("ShiftName")
+                            + " 计划数：" + quantityText(row, "PlanQty")
+                            + "\n已投料：" + quantityText(row, "IssuedQty")
+                            + "   差额：" + quantityText(row, "Difference"));
+                }
+                return display;
+            } catch (Exception e) {
+                return null;
+            }
+        }
+
+        @Override
+        protected void onPostExecute(List<String> rows) {
+            if (!isShowing()) return;
+            if (rows == null || rows.isEmpty()) {
+                lineUsageTitleTextView.setText(rows == null ? errorMessage : "该物料线别投料明细（暂无数据）");
+                lineUsageRecyclerView.setVisibility(View.GONE);
+                return;
+            }
+            lineUsageTitleTextView.setText("该物料线别投料明细");
+            lineUsageRecyclerView.setAdapter(new StockPutSummaryAdapter(rows));
+        }
+    }
+
+    private static String quantityText(JSONObject row, String field) throws org.json.JSONException {
+        return new BigDecimal(row.getString(field)).stripTrailingZeros().toPlainString();
+    }
+
+    private static class StockPutSummaryAdapter extends RecyclerView.Adapter<StockPutSummaryAdapter.RowHolder> {
+        private final List<String> rows;
+
+        StockPutSummaryAdapter(List<String> rows) {
+            this.rows = rows;
+        }
+
+        @Override
+        public RowHolder onCreateViewHolder(ViewGroup parent, int viewType) {
+            TextView text = (TextView) android.view.LayoutInflater.from(parent.getContext())
+                    .inflate(android.R.layout.simple_list_item_1, parent, false);
+            text.setSingleLine(false);
+            text.setTextColor(0xffa9302b);
+            text.setTextSize(14);
+            return new RowHolder(text);
+        }
+
+        @Override
+        public void onBindViewHolder(RowHolder holder, int position) {
+            holder.text.setText(rows.get(position));
+        }
+
+        @Override
+        public int getItemCount() {
+            return rows.size();
+        }
+
+        private static class RowHolder extends RecyclerView.ViewHolder {
+            final TextView text;
+
+            RowHolder(TextView text) {
+                super(text);
+                this.text = text;
+            }
+        }
     }
 
     private class LineUsageAsyncTask extends AsyncTask<Long, Void, List<ItemUsageLineQueryBean>> {

@@ -75,6 +75,7 @@ public class LoginActivity extends BaseActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        UserSingleton.get().clearStockPutCredentials();
         setContentView(R.layout.activity_login_layout);
 
         nameEditText = (EditText) findViewById(R.id.et_login_name);
@@ -382,6 +383,8 @@ protected void onTextChangedSafe(CharSequence text) {
     private class CheckNameAndPasswordAsyncTask extends AsyncTask<String, Void, Void> {
         private WsResult wsResult = null;
         private CommProgressDialog progressDialog;
+        private String encryptedStockPutName;
+        private String encryptedStockPutPassword;
 
         @Override
         protected Void doInBackground(String... params) {
@@ -397,6 +400,11 @@ protected void onTextChangedSafe(CharSequence text) {
 //                    wsResult = WebServiceUtil.getTryLogin(userName, password);
 //                }
                 wsResult = WebServiceUtil.getTryLogin(userName, password);
+                // Codex by - John - 2026-12-17 - 库存弹窗沿用本次通过验证的采集账号，无须重复输入。
+                if (wsResult != null && wsResult.getResult()) {
+                    encryptedStockPutName = WebServiceUtil.encryptPlanLoginValue(userName);
+                    encryptedStockPutPassword = WebServiceUtil.encryptPlanLoginValue(password);
+                }
                 return null;
             }
             return null;
@@ -425,6 +433,9 @@ protected void onTextChangedSafe(CharSequence text) {
 //                    e.printStackTrace();
 //                }
                 UserSingleton.get().setHRID(wsResult.getID().intValue());
+                UserSingleton.get().setStockPutCredentials(encryptedStockPutName, encryptedStockPutPassword);
+                encryptedStockPutName = null;
+                encryptedStockPutPassword = null;
                 UserSingleton.get().setHRName(nameEditText.getText().toString());
                 if (!TextUtils.isEmpty(wsResult.getHR_NO())) {
                     UserSingleton.get().setHRNO(wsResult.getHR_NO());

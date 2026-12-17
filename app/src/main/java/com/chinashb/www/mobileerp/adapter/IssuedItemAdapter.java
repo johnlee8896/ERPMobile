@@ -23,10 +23,17 @@ public class IssuedItemAdapter extends RecyclerView.Adapter<IssuedItemAdapter.Is
     private final LayoutInflater inflater;
     private final Context mContext;
     private List<PlanInnerDetailEntity> planInnerDetailEntityList;
+    private final long stockPutPlanId;
 
     public IssuedItemAdapter(Context context, List<PlanInnerDetailEntity> Issued_ItemList) {
+        this(context, Issued_ItemList, 0L);
+    }
+
+    // Codex by - John - 2026-12-17 - 从本页实际加载的工单确定弹窗生产日，其他调用保持原行为。
+    public IssuedItemAdapter(Context context, List<PlanInnerDetailEntity> Issued_ItemList, long stockPutPlanId) {
         planInnerDetailEntityList = Issued_ItemList;
         mContext = context;
+        this.stockPutPlanId = stockPutPlanId;
         inflater = LayoutInflater.from(context);
     }
 
@@ -59,6 +66,11 @@ public class IssuedItemAdapter extends RecyclerView.Adapter<IssuedItemAdapter.Is
         holder.tvIssuedLastMoment.setText(Issued_Item.getLastIssueMoment());
 
         holder.itemIDTextView.setText(Issued_Item.getItem_ID() + "");
+        holder.itemView.setOnClickListener(v -> {
+            QueryStockDialog dialog = new QueryStockDialog(v.getContext());
+            dialog.show();
+            dialog.initiateView(Integer.parseInt(holder.itemIDTextView.getText().toString()), stockPutPlanId);
+        });
 
     }
 
@@ -95,17 +107,6 @@ public class IssuedItemAdapter extends RecyclerView.Adapter<IssuedItemAdapter.Is
 
 
 
-//            tvNextLocation.setOnClickListener(v -> {
-            itemView.setOnClickListener(v -> {
-//                Activity activity = mconte
-                QueryStockDialog queryStockDialog = new QueryStockDialog(tvNextLocation.getContext());
-
-                queryStockDialog.show();
-//                queryStockDialog.setOnViewClickListener(onViewClickListener);
-                queryStockDialog.setTitle("请选择或添加单据号");
-                queryStockDialog.initiateView(Integer.parseInt(itemIDTextView.getText().toString()));
-//                commonSelectInputDialog.refreshContent(getNOList());
-            });
 
 
         }
