@@ -75,7 +75,7 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
 
         content.addView(modeButton(
                 "物控管理仓",
-                "EOS 零件账 + 金蝶三方核对，复用现有 V3 盘点台",
+                "EOS 零件账 + 金蝶三方核对；先设置杭州零件仓 ID",
                 true,
                 v -> openMaterialWarehouseCount()));
         content.addView(modeButton(
@@ -118,7 +118,7 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
             case 149:
                 return 218;
             default:
-                return 2;
+                return 0;
         }
     }
 
@@ -205,7 +205,9 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
         panel.addView(labelView, new LinearLayout.LayoutParams(dip(86), LinearLayout.LayoutParams.WRAP_CONTENT));
 
         warehouseValueView = new TextView(this);
-        warehouseValueView.setText(String.valueOf(warehouseId));
+        warehouseValueView.setText(warehouseId > 0
+                ? String.valueOf(warehouseId)
+                : "待设置");
         warehouseValueView.setTextColor(COLOR_INK);
         warehouseValueView.setTextSize(15);
         warehouseValueView.setGravity(Gravity.END);
@@ -319,6 +321,10 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
     }
 
     private void openMaterialWarehouseCount() {
+        if (warehouseId <= 0) {
+            ToastUtil.showFailureShort("请先设置杭州零件仓 ID");
+            return;
+        }
         Intent intent = new Intent(this, StockCheckPartInvCommonNewActivity.class);
         intent.putExtra("Ac_Type", 1);
         intent.putExtra("Hangzhou_Mode", true);
