@@ -5,7 +5,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.AsyncTask;
 import android.support.annotation.NonNull;
-import android.support.v7.widget.LinearLayoutManager;
 import android.support.v7.widget.RecyclerView;
 import android.view.Gravity;
 import android.view.View;
@@ -54,9 +53,9 @@ import butterknife.ButterKnife;
  */
 
 public class QueryStockDialog extends BaseDialog {
-    @BindView(R.id.dialog_query_inv_recyclerView) RecyclerView recyclerView;
+    @BindView(R.id.dialog_query_inv_recyclerView) CustomRecyclerView recyclerView;
     @BindView(R.id.part_query_data_layout) LinearLayout dataLayout;
-    @BindView(R.id.dialog_query_emptyManagerView) EmptyLayoutManageView emptyManagerView;
+    @BindView(R.id.dialog_query_emptyManagerView) TextView emptyManagerView;
     @BindView(R.id.dialog_remark_confirm_Button) Button confirmButton;
     @BindView(R.id.dialog_item_usage_line_title_textView) TextView lineUsageTitleTextView;
     @BindView(R.id.dialog_item_usage_line_recyclerView) CustomRecyclerView lineUsageRecyclerView;
@@ -82,11 +81,16 @@ public class QueryStockDialog extends BaseDialog {
 
         partsEntityList = new ArrayList<>();
         partsAdapter = new PartInvQueryAdapter(context, partsEntityList);
-        recyclerView.setLayoutManager(new LinearLayoutManager(context));//这里用线性显示 类似于listview
         recyclerView.setAdapter(partsAdapter);
 
         lineUsageAdapter = new ItemUsageLineQueryAdapter();
         lineUsageRecyclerView.setAdapter(lineUsageAdapter);
+
+        // Codex by - John - 2026-12-17 - 限制滚动区的最大高度，不预留空白行。
+        // 一条库存按实际行高显示，库存多时在上方独立滚动，不把下方明细挤掉。
+        android.util.DisplayMetrics metrics = context.getResources().getDisplayMetrics();
+        recyclerView.setMaxHeight(Math.min(Math.round(150 * metrics.density), metrics.heightPixels / 4));
+        lineUsageRecyclerView.setMaxHeight(Math.min(Math.round(180 * metrics.density), metrics.heightPixels / 3));
 
         confirmButton.setOnClickListener(v->{
             dismiss();
@@ -107,13 +111,6 @@ public class QueryStockDialog extends BaseDialog {
             new LineUsageAsyncTask().execute((long) item_id);
             return;
         }
-        // 旧库存列表固定260dp，只有一条时也会挤压下方明细；投料入口为两个可滚动区分别留空间。
-        android.util.DisplayMetrics metrics = context.getResources().getDisplayMetrics();
-        recyclerView.getLayoutParams().height = Math.min(Math.round(150 * metrics.density), metrics.heightPixels / 4);
-        lineUsageRecyclerView.getLayoutParams().height = Math.min(Math.round(180 * metrics.density), metrics.heightPixels / 3);
-        emptyManagerView.getLayoutParams().height = Math.round(80 * metrics.density);
-        recyclerView.requestLayout();
-        lineUsageRecyclerView.requestLayout();
         lineUsageTitleTextView.setText("该物料线别投料明细（查询中）");
         lineUsageRecyclerView.setAdapter(new StockPutSummaryAdapter(new ArrayList<>()));
         new StockPutSummaryTask().executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR, stockPutPlanId, (long) item_id);
