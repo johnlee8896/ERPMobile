@@ -31,7 +31,6 @@ import com.chinashb.www.mobileerp.funs.OnItemClickListener;
 import com.chinashb.www.mobileerp.funs.WebServiceUtil;
 
 import java.io.Serializable;
-import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
@@ -49,6 +48,14 @@ public class SelectMPIWCStepTwoActivity extends BaseActivity {
     private WorkCenterAdapter wcAdapter;
     private TextView subTitleTextView;
     private MpiWcBean select_mw;
+
+    // The plan picker and the legacy line page share the same active-line lookup.
+    static List<WorkCenter> loadWorkCenters(int lineGroupId) {
+        String sql = "Select Wi.WC_ID, Wi.List_No,WC_Name From WC_List_Item As Wi Inner Join P_WC As C On Wi.Wc_ID=C.WC_ID Where Wi.LID= " + lineGroupId + " and c.deleted = 0 Order By Wi.List_No";
+        WsResult result = WebServiceUtil.getDataTable(sql);
+        if (result == null || !result.getResult()) return null;
+        return new Gson().fromJson(result.getErrorInfo(), new TypeToken<List<WorkCenter>>() {}.getType());
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -123,17 +130,7 @@ public class SelectMPIWCStepTwoActivity extends BaseActivity {
         @Override
         protected Void doInBackground(String... params) {
 
-            String sql = "Select Wi.WC_ID, Wi.List_No,WC_Name From WC_List_Item As Wi Inner Join P_WC As C On Wi.Wc_ID=C.WC_ID Where Wi.LID= " + selectedWCEntity.getLID() + " and c.deleted = 0 Order By Wi.List_No";
-            WsResult r = WebServiceUtil.getDataTable(sql);
-            if (r != null && r.getResult() ) {
-                String js = r.getErrorInfo();
-                ArrayList<WorkCenter> workCenterList = new ArrayList<WorkCenter>();
-                Gson gson = new Gson();
-                workCenterList = gson.fromJson(js, new TypeToken<List<WorkCenter>>() {
-                }.getType());
-                //wcLists= us;
-                SelectMPIWCStepTwoActivity.this.workCenterList = workCenterList;
-            }
+            workCenterList = loadWorkCenters(selectedWCEntity.getLID());
             return null;
         }
 

@@ -26,7 +26,6 @@ import com.google.zxing.integration.android.IntentIntegrator;
 import com.google.zxing.integration.android.IntentResult;
 
 import java.io.Serializable;
-import java.util.ArrayList;
 import java.util.List;
 
 public class SelectMPIWCStepOneActivity extends BaseActivity {
@@ -35,6 +34,15 @@ public class SelectMPIWCStepOneActivity extends BaseActivity {
     private List<s_WCList> wcLists;
     private WCListAdapter wclAdapter;
 //    private s_WCList wcEntity;
+
+    // Both plan pickers use the existing production-line group lookup.
+    static List<s_WCList> loadLineGroups(int buId) {
+        String sql = "Select Case When Ac_Type=1 Then '部件' When Ac_Type=2 Then '成品' Else '' End As WCL_Type, LID, Bu_ID, ListName From WC_List Where Bu_ID="
+                + buId + " Order By Case When Ac_Type=1 Then '部件' When Ac_Type=2 Then '成品' Else '' End";
+        WsResult result = WebServiceUtil.getDataTable(sql);
+        if (result == null || !result.getResult()) return null;
+        return new Gson().fromJson(result.getErrorInfo(), new TypeToken<List<s_WCList>>() {}.getType());
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -96,18 +104,7 @@ public class SelectMPIWCStepOneActivity extends BaseActivity {
 
         @Override
         protected Void doInBackground(String... params) {
-            String sql = "Select Case When Ac_Type=1 Then '部件' When Ac_Type=2 Then '成品' Else '' End As WCL_Type, LID, Bu_ID, ListName From WC_List Where Bu_ID="
-                    + UserSingleton.get().getUserInfo().getBu_ID() + " Order By Case When Ac_Type=1 Then '部件' When Ac_Type=2 Then '成品' Else '' End";
-            WsResult result = WebServiceUtil.getDataTable(sql);
-            if (result != null && result.getResult() ) {
-                String jsonData = result.getErrorInfo();
-                ArrayList<s_WCList> us = new ArrayList<s_WCList>();
-                Gson gson = new Gson();
-                us = gson.fromJson(jsonData, new TypeToken<List<s_WCList>>() {
-                }.getType());
-                wcLists = us;
-
-            }
+            wcLists = loadLineGroups(UserSingleton.get().getUserInfo().getBu_ID());
 
             return null;
         }

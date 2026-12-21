@@ -43,6 +43,9 @@ import java.util.List;
  */
 public class StockPutActivity extends BaseActivity {
 
+    private static final int REQUEST_NEW_PLAN = 100;
+    private boolean newPlanPickerOpen;
+
     private TextView titleTextView;
     private TextView txtMW;
     private Button selectMWHasPlanButton;//既选计划
@@ -129,10 +132,12 @@ public class StockPutActivity extends BaseActivity {
         selectMWNewPlanButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                Intent intent = new Intent(StockPutActivity.this, SelectMPIWCStepOneActivity.class);
-                intent.putExtra("mw", mpiWcBean);
-                startActivityForResult(intent, 100);
-                showIssueViews();
+                if (newPlanPickerOpen) return;
+                // Only the picker returns a replacement plan; Back leaves the current page unchanged.
+                Intent intent = new Intent(StockPutActivity.this, SelectMPIWCStepThreeActivity.class);
+                intent.putExtra(SelectMPIWCStepThreeActivity.EXTRA_STOCK_PUT_PICKER, true);
+                newPlanPickerOpen = true;
+                startActivityForResult(intent, REQUEST_NEW_PLAN);
             }
         });
 
@@ -319,11 +324,19 @@ public class StockPutActivity extends BaseActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         IntentResult result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
-        if ((requestCode == 100 || requestCode == 200) && resultCode == 1) {
+        if (requestCode == REQUEST_NEW_PLAN) newPlanPickerOpen = false;
+        if ((requestCode == REQUEST_NEW_PLAN || requestCode == 200) && resultCode == 1 && data != null) {
             MpiWcBean select_mw;
             select_mw = (MpiWcBean) data.getSerializableExtra("mw");
-            if (select_mw != null) {
+            if (select_mw != null && select_mw.getMPIWC_ID() != null) {
+                boolean changedPlan = mpiWcBean == null || !select_mw.getMPIWC_ID().equals(mpiWcBean.getMPIWC_ID());
                 mpiWcBean = select_mw;
+                if (changedPlan) {
+                    // The old BOM must not stay visible or be passed to the new plan while it loads.
+                    IssuedItemList = new ArrayList<>();
+                    issuedItemAdapter = new IssuedItemAdapter(this, IssuedItemList, mpiWcBean.getMPIWC_ID());
+                    issuedItemRecyclerView.setAdapter(issuedItemAdapter);
+                }
                 if (!Exist_mws()) {
                     mpiWcBeanList.add(mpiWcBean);
                 }
@@ -447,7 +460,8 @@ public class StockPutActivity extends BaseActivity {
         @Override
         protected void onPostExecute(Void result) {
             //tv.setText(fahren + "∞ F");
-            if (planInnerDetailEntityList != null) {
+            if (planInnerDetailEntityList != null && mpiWcBean != null
+                    && Long.valueOf(loadedPlanId).equals(mpiWcBean.getMPIWC_ID())) {
                 IssuedItemList = planInnerDetailEntityList;
                 issuedItemAdapter = new IssuedItemAdapter(StockPutActivity.this, IssuedItemList, loadedPlanId);
                 issuedItemRecyclerView.setAdapter(issuedItemAdapter);
