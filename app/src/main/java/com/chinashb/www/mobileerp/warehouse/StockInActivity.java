@@ -13,6 +13,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Message;
 import android.support.annotation.RequiresApi;
+import android.support.v7.app.AlertDialog;
 import android.support.v7.widget.LinearLayoutManager;
 import android.support.v7.widget.RecyclerView;
 import android.text.TextUtils;
@@ -45,6 +46,8 @@ import com.google.zxing.integration.android.IntentResult;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 
 /**
@@ -100,6 +103,10 @@ public class StockInActivity extends BaseActivity implements View.OnClickListene
     private boolean isProcessingBoxScan = false;
     private boolean isProcessingIstScan = false;
     private boolean isExecutingWarehouseIn = false;
+    private AlertDialog locationConfirmation;
+    // IstName in BoxItemEntity is overwritten by the actual location after scanning.
+    private final HashMap<Long, String> recommendations = new HashMap<>();
+    private final HashSet<Long> awaitingRescan = new HashSet<>();
     private boolean launchedFromPendingPicking;
     private long expectedPendingDiiiId;
     private final ArrayList<String> pendingBoxScanQueue = new ArrayList<>();
@@ -107,8 +114,10 @@ public class StockInActivity extends BaseActivity implements View.OnClickListene
     private final Runnable parseInputRunnable = new Runnable() {
         @Override
         public void run() {
-            if (!TextUtils.isEmpty(pendingScanText)) {
-                parseScanResult(pendingScanText);
+            String scan = pendingScanText;
+            pendingScanText = "";
+            if (!TextUtils.isEmpty(scan)) {
+                parseScanResult(scan);
             }
         }
     };
@@ -149,6 +158,16 @@ public class StockInActivity extends BaseActivity implements View.OnClickListene
 
         if (savedInstanceState != null) {
             boxItemEntityList = (List<BoxItemEntity>) savedInstanceState.getSerializable("BoxItemList");
+            HashMap<Long, String> savedRecommendations =
+                    (HashMap<Long, String>) savedInstanceState.getSerializable("StockInRecommendations");
+            if (savedRecommendations != null) recommendations.putAll(savedRecommendations);
+            HashSet<Long> savedRescan = (HashSet<Long>) savedInstanceState.getSerializable("StockInAwaitingRescan");
+            if (savedRescan != null) awaitingRescan.addAll(savedRescan);
+            ArrayList<Long> savedIds = (ArrayList<Long>) savedInstanceState.getSerializable("StockInTrackedIds");
+            if (savedIds != null) trackedScanDiiiIdList.addAll(savedIds);
+            ArrayList<String> savedCodes = savedInstanceState.getStringArrayList("StockInScanCodes");
+            if (savedCodes != null) scanCodeList.addAll(savedCodes);
+            if (!awaitingRescan.isEmpty()) clearActualLocation();
         }
 
         boxItemAdapter = new InBoxItemAdapter(StockInActivity.this, boxItemEntityList);
@@ -173,7 +192,7 @@ public class StockInActivity extends BaseActivity implements View.OnClickListene
         }
         expectedPendingDiiiId = intent.getLongExtra(EXTRA_PENDING_DIII_ID, 0L);
         String code = intent.getStringExtra(EXTRA_PENDING_SCAN_CODE);
-        if (!TextUtils.isEmpty(code)) {
+        if (!TextUtils.isEmpty(code) && boxItemEntityList.isEmpty()) {
             enqueueBoxScan(code);
         }
     }
@@ -195,11 +214,12 @@ public class StockInActivity extends BaseActivity implements View.OnClickListene
         warehouseInButton.setOnClickListener(this);
         inputEditText.addTextChangedListener(new TextWatcherImpl() {
             @Override
-protected void onTextChangedSafe(CharSequence text) {
+            protected void onTextChangedSafe(CharSequence text) {
                 String textValue = text == null ? "" : text.toString();
+                inputEditText.removeCallbacks(parseInputRunnable);
+                pendingScanText = "";
                 if (textValue.length() > 7) {
                     pendingScanText = textValue;
-                    inputEditText.removeCallbacks(parseInputRunnable);
                     // 扫码枪通常是连续灌入字符，这里短暂防抖后只解析一次完整内容。
                     inputEditText.postDelayed(parseInputRunnable, 80);
                 }
@@ -379,7 +399,7 @@ protected void onTextChangedSafe(CharSequence text) {
     }
 
     private void handleIntoWareHouse() {
-        if (isExecutingWarehouseIn) {
+        if (isExecutingWarehouseIn || isProcessingIstScan || isProcessingBoxScan || locationConfirmation != null) {
             return;
         }
         if (boxItemEntityList.size() > 0) {
@@ -397,10 +417,7 @@ protected void onTextChangedSafe(CharSequence text) {
             }
             if (selectedcount > 0) {
                 if (UserSingleton.get().getHRID() > 0 && !TextUtils.isEmpty(UserSingleton.get().getHRName())){
-                    isExecutingWarehouseIn = true;
-                    warehouseInButton.setEnabled(false);
-                    AsyncExeWarehouseIn task = new AsyncExeWarehouseIn(buildSelectedBoxItemList(), new ArrayList<>(scanCodeList));
-                    task.execute();
+                    confirmOrStartWarehouseIn(buildSelectedBoxItemList());
                 }else{
                     CommAlertDialog.DialogBuilder builder = new CommAlertDialog.DialogBuilder(StockInActivity.this)
                             .setTitle("").setMessage("您当前程序账号有误，需重新登录！").setOperationResult(false)
@@ -432,6 +449,77 @@ protected void onTextChangedSafe(CharSequence text) {
         }
     }
 
+    private void confirmOrStartWarehouseIn(List<BoxItemEntity> selectedItems) {
+        BoxItemEntity firstMismatch = null;
+        int mismatchCount = 0;
+        for (BoxItemEntity item : selectedItems) {
+            String recommendation = recommendations.get(item.getDIII_ID());
+            if (StockInLocationCheck.isMismatch(recommendation, item.getIstName(),
+                    item.getBu_ID(), thePlace == null ? 0 : thePlace.getBu_ID())) {
+                if (firstMismatch == null) firstMismatch = item;
+                mismatchCount++;
+            }
+        }
+        if (firstMismatch == null) {
+            startWarehouseIn(selectedItems);
+            return;
+        }
+
+        String boxNo = firstMismatch.getBoxNo();
+        String actualLocation = firstMismatch.getIstName();
+        String message = "当前入库的库位和推荐库位不一致。"
+                + "\n实际库位：" + (TextUtils.isEmpty(actualLocation) ? "未返回名称" : actualLocation)
+                + "\n推荐库位：" + recommendations.get(firstMismatch.getDIII_ID());
+        if (!TextUtils.isEmpty(boxNo)) message += "\n包装：" + boxNo;
+        if (mismatchCount > 1) message += "\n有 " + mismatchCount + " 条库位不一致。";
+        message += "\n继续将按实际扫描的库位入库；取消可以重新扫码。";
+
+        locationConfirmation = new AlertDialog.Builder(this)
+                .setTitle("请确认入库库位")
+                .setMessage(message)
+                .setNegativeButton("取消", (dialog, which) -> cancelLocation(selectedItems))
+                .setPositiveButton("继续", (dialog, which) -> startWarehouseIn(selectedItems))
+                .create();
+        locationConfirmation.setCanceledOnTouchOutside(false);
+        locationConfirmation.setOnCancelListener(dialog -> cancelLocation(selectedItems));
+        locationConfirmation.setOnDismissListener(dialog -> locationConfirmation = null);
+        locationConfirmation.show();
+    }
+
+    private void startWarehouseIn(List<BoxItemEntity> selectedItems) {
+        if (isExecutingWarehouseIn) return;
+        isExecutingWarehouseIn = true;
+        warehouseInButton.setEnabled(false);
+        new AsyncExeWarehouseIn(selectedItems, new ArrayList<>(scanCodeList)).execute();
+    }
+
+    private void cancelLocation(List<BoxItemEntity> selectedItems) {
+        for (BoxItemEntity item : selectedItems) awaitingRescan.add(item.getDIII_ID());
+        clearActualLocation();
+        refreshBoxItemList();
+    }
+
+    private void clearActualLocation() {
+        // Keep material labels and recommendations; only discard a previously scanned location.
+        thePlace = null;
+        scanContent = null;
+        for (BoxItemEntity item : boxItemEntityList) {
+            item.setIst_ID(0);
+            item.setSub_Ist_ID(0);
+            String recommendation = recommendations.get(item.getDIII_ID());
+            item.setIstName(recommendation == null ? "" : recommendation);
+        }
+        clearScanInput();
+        inputEditText.setHint("请重新扫描库位");
+        inputEditText.requestFocus();
+    }
+
+    private void clearScanInput() {
+        inputEditText.removeCallbacks(parseInputRunnable);
+        pendingScanText = "";
+        inputEditText.setText("");
+    }
+
     private void refreshBoxItemList() {
         if (boxItemAdapter == null) {
             boxItemAdapter = new InBoxItemAdapter(StockInActivity.this, boxItemEntityList);
@@ -456,6 +544,16 @@ protected void onTextChangedSafe(CharSequence text) {
         if (TextUtils.isEmpty(content)) {
             return;
         }
+        if (!awaitingRescan.isEmpty()) {
+            clearScanInput();
+            ToastUtil.showFailureLong("上个标签还未完成入库，请先重新扫描库位。");
+            return;
+        }
+        if (locationConfirmation != null || isProcessingIstScan || isExecutingWarehouseIn) {
+            clearScanInput();
+            ToastUtil.showFailureShort("当前入库尚未完成，请稍后再扫描标签。");
+            return;
+        }
         pendingBoxScanQueue.add(content);
         processNextBoxScan();
     }
@@ -477,7 +575,11 @@ protected void onTextChangedSafe(CharSequence text) {
     }
 
     private void startIstScan(String content) {
-        if (TextUtils.isEmpty(content) || isProcessingIstScan || isExecutingWarehouseIn) {
+        if (TextUtils.isEmpty(content) || isProcessingIstScan || isExecutingWarehouseIn || locationConfirmation != null) {
+            return;
+        }
+        if (isProcessingBoxScan || !pendingBoxScanQueue.isEmpty()) {
+            ToastUtil.showFailureShort("正在识别来料标签，请稍后重新扫描库位。");
             return;
         }
         isProcessingIstScan = true;
@@ -525,6 +627,7 @@ protected void onTextChangedSafe(CharSequence text) {
         super.onDestroy();
         System.out.println("===========onDestroy");
         inputEditText.removeCallbacks(parseInputRunnable);
+        if (locationConfirmation != null) locationConfirmation.dismiss();
         if (inputDialog != null && inputDialog.isShowing()) {
             inputDialog.dismiss();
         }
@@ -535,6 +638,14 @@ protected void onTextChangedSafe(CharSequence text) {
         super.onSaveInstanceState(outState);
 
         outState.putSerializable("BoxItemList", (Serializable) boxItemEntityList);
+        outState.putSerializable("StockInRecommendations", recommendations);
+        HashSet<Long> savedRescan = new HashSet<>(awaitingRescan);
+        if (locationConfirmation != null && !isExecutingWarehouseIn) {
+            for (BoxItemEntity item : buildSelectedBoxItemList()) savedRescan.add(item.getDIII_ID());
+        }
+        outState.putSerializable("StockInAwaitingRescan", savedRescan);
+        outState.putSerializable("StockInTrackedIds", trackedScanDiiiIdList);
+        outState.putStringArrayList("StockInScanCodes", scanCodeList);
 
     }
 
@@ -641,6 +752,9 @@ protected void onTextChangedSafe(CharSequence text) {
                         && scanBoxItemEntity.getDIII_ID() != expectedPendingDiiiId) {
                     CommonUtil.ShowToast(StockInActivity.this, "扫码结果与所选来料明细不符", R.mipmap.warning);
                 } else {
+                    recommendations.put(scanBoxItemEntity.getDIII_ID(), scanBoxItemEntity.getIstName());
+                    scanBoxItemEntity.setIst_ID(0);
+                    scanBoxItemEntity.setSub_Ist_ID(0);
                     if (isOpenSuggestStock) {
                         Message message = new Message();
                         message.what = 1;
@@ -749,8 +863,8 @@ protected void onTextChangedSafe(CharSequence text) {
         @Override
         protected void onPostExecute(Void result) {
             //tv.setText(fahren + "∞ F");
-            inputEditText.setText("");
-            pendingScanText = "";
+            clearScanInput();
+            isProcessingIstScan = false;
             if (scanIstPlaceEntity != null && scanIstPlaceEntity.getResult()) {
                 thePlace = scanIstPlaceEntity;
                 for (int i = 0; i < boxItemEntityList.size(); i++) {
@@ -767,8 +881,6 @@ protected void onTextChangedSafe(CharSequence text) {
                 ToastUtil.showFailureLong(scanIstPlaceEntity == null
                         ? "接口无返回结果" : scanIstPlaceEntity.getErrorInfo());
             }
-            isProcessingIstScan = false;
-
         }
 
 
@@ -828,7 +940,10 @@ protected void onTextChangedSafe(CharSequence text) {
                     && successList.size() == selectedList.size();
             if (!successList.isEmpty()) {
                 for (int i = 0; i < successList.size(); i++) {
-                    removeTrackedScanCode(successList.get(i));
+                    BoxItemEntity item = successList.get(i);
+                    removeTrackedScanCode(item);
+                    recommendations.remove(item.getDIII_ID());
+                    awaitingRescan.remove(item.getDIII_ID());
                 }
                 boxItemEntityList.removeAll(successList);
             }
@@ -836,6 +951,11 @@ protected void onTextChangedSafe(CharSequence text) {
             CommonUtil.ShowWsResultToast(StockInActivity.this, ws_result, "入库完成");
             warehouseInButton.setEnabled(true);
             isExecutingWarehouseIn = false;
+            if (!awaitingRescan.isEmpty()) {
+                inputEditText.setHint("请扫描库位，完成待入库标签");
+            } else {
+                inputEditText.setHint("请继续使用扫描枪");
+            }
 
             refreshBoxItemList();
             if (launchedFromPendingPicking) {
