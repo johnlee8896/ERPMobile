@@ -334,7 +334,7 @@ public class StockPutActivity extends BaseActivity {
                 if (changedPlan) {
                     // The old BOM must not stay visible or be passed to the new plan while it loads.
                     IssuedItemList = new ArrayList<>();
-                    issuedItemAdapter = new IssuedItemAdapter(this, IssuedItemList, mpiWcBean.getMPIWC_ID());
+                    issuedItemAdapter = new IssuedItemAdapter(this, IssuedItemList);
                     issuedItemRecyclerView.setAdapter(issuedItemAdapter);
                 }
                 if (!Exist_mws()) {
@@ -421,7 +421,7 @@ public class StockPutActivity extends BaseActivity {
                 } else {
                     txtMW.setText(scanresult.getMwName());
                     IssuedItemList = planInnerDetailEntityList;
-                    issuedItemAdapter = new IssuedItemAdapter(StockPutActivity.this, IssuedItemList, scanresult.getMPIWC_ID());
+                    issuedItemAdapter = new IssuedItemAdapter(StockPutActivity.this, IssuedItemList);
                     issuedItemRecyclerView.setAdapter(issuedItemAdapter);
                 }
 
@@ -463,7 +463,7 @@ public class StockPutActivity extends BaseActivity {
             if (planInnerDetailEntityList != null && mpiWcBean != null
                     && Long.valueOf(loadedPlanId).equals(mpiWcBean.getMPIWC_ID())) {
                 IssuedItemList = planInnerDetailEntityList;
-                issuedItemAdapter = new IssuedItemAdapter(StockPutActivity.this, IssuedItemList, loadedPlanId);
+                issuedItemAdapter = new IssuedItemAdapter(StockPutActivity.this, IssuedItemList);
                 issuedItemRecyclerView.setAdapter(issuedItemAdapter);
             }
             //pbScan.setVisibility(View.INVISIBLE);

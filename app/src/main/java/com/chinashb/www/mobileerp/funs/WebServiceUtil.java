@@ -6223,13 +6223,6 @@ public class WebServiceUtil {
                 encryptedHrName, encryptedPw, queryJson);
     }
 
-    // Codex by - John - 2026-12-17 - 复用原Android SOAP/Web_Answer传输，手机不生成投料查询SQL。
-    public static WsResult opAndroidStockPutLineIssueSummary(String encryptedName, String encryptedPassword,
-                                                            String queryJson) {
-        return callAndroidPlanManage("op_Android_StockPut_LineIssueSummary",
-                encryptedName, encryptedPassword, queryJson);
-    }
-
     /**
      * codex by john 2026-11-28 - 新版计划管理动作，当前仅保存本人备注。
      */

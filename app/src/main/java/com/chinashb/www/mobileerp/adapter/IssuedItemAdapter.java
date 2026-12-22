@@ -23,17 +23,9 @@ public class IssuedItemAdapter extends RecyclerView.Adapter<IssuedItemAdapter.Is
     private final LayoutInflater inflater;
     private final Context mContext;
     private List<PlanInnerDetailEntity> planInnerDetailEntityList;
-    private final long stockPutPlanId;
-
     public IssuedItemAdapter(Context context, List<PlanInnerDetailEntity> Issued_ItemList) {
-        this(context, Issued_ItemList, 0L);
-    }
-
-    // Codex by - John - 2026-12-17 - 从本页实际加载的工单确定弹窗生产日，其他调用保持原行为。
-    public IssuedItemAdapter(Context context, List<PlanInnerDetailEntity> Issued_ItemList, long stockPutPlanId) {
         planInnerDetailEntityList = Issued_ItemList;
         mContext = context;
-        this.stockPutPlanId = stockPutPlanId;
         inflater = LayoutInflater.from(context);
     }
 
@@ -69,7 +61,7 @@ public class IssuedItemAdapter extends RecyclerView.Adapter<IssuedItemAdapter.Is
         holder.itemView.setOnClickListener(v -> {
             QueryStockDialog dialog = new QueryStockDialog(v.getContext());
             dialog.show();
-            dialog.initiateView(Integer.parseInt(holder.itemIDTextView.getText().toString()), stockPutPlanId);
+            dialog.initiateView(Integer.parseInt(holder.itemIDTextView.getText().toString()));
         });
 
     }
