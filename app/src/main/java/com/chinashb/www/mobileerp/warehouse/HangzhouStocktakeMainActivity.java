@@ -2,17 +2,14 @@ package com.chinashb.www.mobileerp.warehouse;
 
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
-import android.app.AlertDialog;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.support.annotation.Nullable;
-import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -38,16 +35,10 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
     private static final int COLOR_MUTED = Color.rgb(91, 108, 126);
     private static final int COLOR_LINE = Color.rgb(219, 227, 237);
 
-    private int warehouseId;
-    private TextView warehouseValueView;
-
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-        if (savedInstanceState != null) {
-            warehouseId = savedInstanceState.getInt("warehouseId");
-        }
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -71,13 +62,12 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
         content.addView(sectionTitle("当前人员与范围"));
         content.addView(infoPanel("操作人", UserSingleton.get().getHRName()));
         content.addView(infoPanel("BU", STOCKTAKE_BU_ID + "  杭州胜华波"));
-        content.addView(warehousePanel());
 
         content.addView(sectionTitle("盘点对象"));
 
         content.addView(modeButton(
                 "物控管理仓",
-                "EOS 零件账 + 金蝶三方核对；先设置杭州零件仓 ID",
+                "EOS 零件账 + 金蝶三方核对",
                 true,
                 v -> openMaterialWarehouseCount()));
         content.addView(modeButton(
@@ -103,12 +93,6 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
         }));
 
         setContentView(root);
-    }
-
-    @Override
-    protected void onSaveInstanceState(Bundle outState) {
-        super.onSaveInstanceState(outState);
-        outState.putInt("warehouseId", warehouseId);
     }
 
     private View buildTopBar() {
@@ -171,69 +155,6 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
         valueView.setGravity(Gravity.END);
         panel.addView(valueView, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         return withBottomMargin(panel, 7);
-    }
-
-    private View warehousePanel() {
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.HORIZONTAL);
-        panel.setGravity(Gravity.CENTER_VERTICAL);
-        panel.setPadding(dip(12), dip(7), dip(8), dip(7));
-        panel.setBackground(panelBackground(Color.WHITE, COLOR_LINE, 8));
-
-        TextView labelView = new TextView(this);
-        labelView.setText("零件仓 ID");
-        labelView.setTextColor(COLOR_MUTED);
-        labelView.setTextSize(14);
-        panel.addView(labelView, new LinearLayout.LayoutParams(dip(86), LinearLayout.LayoutParams.WRAP_CONTENT));
-
-        warehouseValueView = new TextView(this);
-        warehouseValueView.setText(warehouseId > 0
-                ? String.valueOf(warehouseId)
-                : "待设置");
-        warehouseValueView.setTextColor(COLOR_INK);
-        warehouseValueView.setTextSize(15);
-        warehouseValueView.setGravity(Gravity.END);
-        panel.addView(warehouseValueView, new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-
-        Button editButton = new Button(this);
-        editButton.setText("修改");
-        editButton.setAllCaps(false);
-        editButton.setTextSize(13);
-        editButton.setPadding(dip(10), 0, dip(10), 0);
-        editButton.setOnClickListener(v -> showWarehouseIdDialog());
-        panel.addView(editButton);
-        return withBottomMargin(panel, 7);
-    }
-
-    private void showWarehouseIdDialog() {
-        final EditText input = new EditText(this);
-        input.setInputType(InputType.TYPE_CLASS_NUMBER);
-        input.setText(String.valueOf(warehouseId));
-        new AlertDialog.Builder(this)
-                .setTitle("设置零件仓 ID")
-                .setView(input)
-                .setPositiveButton("确定", (dialog, which) -> {
-                    int value = parsePositiveInt(input.getText().toString());
-                    if (value <= 0) {
-                        ToastUtil.showFailureShort("请输入正确的仓库 ID");
-                        return;
-                    }
-                    warehouseId = value;
-                    if (warehouseValueView != null) {
-                        warehouseValueView.setText(String.valueOf(warehouseId));
-                    }
-                })
-                .setNegativeButton("取消", null)
-                .show();
-    }
-
-    private int parsePositiveInt(String value) {
-        try {
-            return Integer.parseInt(value.trim());
-        } catch (Exception e) {
-            return 0;
-        }
     }
 
     private View modeButton(String title, String subtitle, boolean enabled, View.OnClickListener listener) {
@@ -303,13 +224,8 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
     }
 
     private void openMaterialWarehouseCount() {
-        if (warehouseId <= 0) {
-            ToastUtil.showFailureShort("请先设置杭州零件仓 ID");
-            return;
-        }
         Intent intent = new Intent(this, StockCheckPartInvCommonNewActivity.class);
         intent.putExtra("Hangzhou_Mode", true);
-        intent.putExtra("Hangzhou_Warehouse_ID", warehouseId);
         startActivity(intent);
     }
 

@@ -206,7 +206,6 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         if (isHangzhouMode()) {
             buId = HangzhouStocktakeMainActivity.STOCKTAKE_BU_ID;
             acType = HangzhouStocktakeMainActivity.STOCKTAKE_AC_TYPE;
-            warehouseId = getIntent().getIntExtra("Hangzhou_Warehouse_ID", 0);
         } else {
             acType = getIntent().getIntExtra("Ac_Type", 1);
             buId = UserSingleton.get().getUserInfo() == null ? 0 : UserSingleton.get().getUserInfo().getBu_ID();
@@ -226,9 +225,9 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         return getIntent().getBooleanExtra("Hangzhou_Mode", false);
     }
 
-    // 通用入口进入页面时向服务端查有效账本；杭州保留独立入口传来的仓库。
+    // 通用入口和杭州都按各自的BU和账类读取有效账本；不从入口传入仓库ID。
     private boolean usesWarehouseOptions() {
-        return !isHangzhouMode() && (acType == 1 || acType == 2);
+        return acType == 1 || acType == 2;
     }
 
     private String warehouseTypeName() {
