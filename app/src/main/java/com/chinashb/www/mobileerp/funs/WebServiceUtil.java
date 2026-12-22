@@ -6223,6 +6223,12 @@ public class WebServiceUtil {
                 encryptedHrName, encryptedPw, queryJson);
     }
 
+    public static WsResult opAndroidStockPutLineIssueSummary(
+            String encryptedName, String encryptedPassword, String queryJson) {
+        return callAndroidPlanManage("op_Android_StockPut_LineIssueSummary",
+                encryptedName, encryptedPassword, queryJson);
+    }
+
     /**
      * codex by john 2026-11-28 - 新版计划管理动作，当前仅保存本人备注。
      */

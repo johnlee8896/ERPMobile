@@ -59,6 +59,7 @@ public class IssuedItemAdapter extends RecyclerView.Adapter<IssuedItemAdapter.Is
 
         holder.itemIDTextView.setText(Issued_Item.getItem_ID() + "");
         holder.itemView.setOnClickListener(v -> {
+            // QueryStockDialogNew is kept in source but intentionally not wired to this screen.
             QueryStockDialog dialog = new QueryStockDialog(v.getContext());
             dialog.show();
             dialog.initiateView(Integer.parseInt(holder.itemIDTextView.getText().toString()));

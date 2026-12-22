@@ -93,8 +93,12 @@ public class QueryStockDialog extends BaseDialog {
 
     public void initiateView(int item_id) {
         // Use the original, independent inventory and line-demand queries.
-        new DialogAsyncQueryProductInv().execute(item_id + "");
+        loadInventory(item_id);
         new LineUsageAsyncTask().execute((long) item_id);
+    }
+
+    protected final void loadInventory(int itemId) {
+        new DialogAsyncQueryProductInv().execute(String.valueOf(itemId));
     }
 
     private void configDialog(int gravity) {
