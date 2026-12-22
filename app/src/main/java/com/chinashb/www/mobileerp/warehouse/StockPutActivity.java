@@ -132,7 +132,7 @@ public class StockPutActivity extends BaseActivity {
         selectMWNewPlanButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                if (newPlanPickerOpen) return;
+                if (newPlanPickerOpen) { return; }
                 // Only the picker returns a replacement plan; Back leaves the current page unchanged.
                 Intent intent = new Intent(StockPutActivity.this, SelectMPIWCStepThreeActivity.class);
                 intent.putExtra(SelectMPIWCStepThreeActivity.EXTRA_STOCK_PUT_PICKER, true);
@@ -324,7 +324,7 @@ public class StockPutActivity extends BaseActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         IntentResult result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQUEST_NEW_PLAN) newPlanPickerOpen = false;
+        if (requestCode == REQUEST_NEW_PLAN) { newPlanPickerOpen = false; }
         if ((requestCode == REQUEST_NEW_PLAN || requestCode == 200) && resultCode == 1 && data != null) {
             MpiWcBean select_mw;
             select_mw = (MpiWcBean) data.getSerializableExtra("mw");

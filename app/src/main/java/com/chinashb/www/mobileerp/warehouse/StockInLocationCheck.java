@@ -8,8 +8,8 @@ final class StockInLocationCheck {
 
     static boolean isMismatch(String recommendation, String actual, int recommendedBu, int actualBu) {
         String expected = normalize(recommendation);
-        if (!isLocationRecommendation(expected)) return false;
-        if (recommendedBu > 0 && actualBu > 0 && recommendedBu != actualBu) return true;
+        if (!isLocationRecommendation(expected)) { return false; }
+        if (recommendedBu > 0 && actualBu > 0 && recommendedBu != actualBu) { return true; }
 
         // Normal suggestions use Area.Slot; a same-lot rework suggestion may contain just Slot.
         // The scanner can prefix the same location with Layout, e.g. Layout.Area.Slot.
@@ -28,7 +28,7 @@ final class StockInLocationCheck {
     }
 
     private static String normalize(String value) {
-        if (value == null) return "";
+        if (value == null) { return ""; }
         return value.trim().replace('．', '.').replace('－', '-')
                 .replaceAll("\\s*\\.\\s*", ".").toUpperCase(Locale.ROOT);
     }

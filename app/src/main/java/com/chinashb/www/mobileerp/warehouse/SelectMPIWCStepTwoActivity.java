@@ -53,7 +53,7 @@ public class SelectMPIWCStepTwoActivity extends BaseActivity {
     static List<WorkCenter> loadWorkCenters(int lineGroupId) {
         String sql = "Select Wi.WC_ID, Wi.List_No,WC_Name From WC_List_Item As Wi Inner Join P_WC As C On Wi.Wc_ID=C.WC_ID Where Wi.LID= " + lineGroupId + " and c.deleted = 0 Order By Wi.List_No";
         WsResult result = WebServiceUtil.getDataTable(sql);
-        if (result == null || !result.getResult()) return null;
+        if (result == null || !result.getResult()) { return null; }
         return new Gson().fromJson(result.getErrorInfo(), new TypeToken<List<WorkCenter>>() {}.getType());
     }
 

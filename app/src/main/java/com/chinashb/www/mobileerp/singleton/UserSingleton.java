@@ -126,7 +126,7 @@ public class UserSingleton {
     }
 
     public UserSingleton setHRID(int HRID) {
-        if (this.HRID != HRID) clearStockPutCredentials();
+        if (this.HRID != HRID) { clearStockPutCredentials(); }
         this.HRID = HRID;
         return this;
     }

@@ -200,7 +200,7 @@ public class QueryStockDialog extends BaseDialog {
                 errorMessage = "请使用账号密码登录后查看投料明细";
                 return null;
             }
-            if (UserSingleton.get().getUserInfo() == null) return null;
+            if (UserSingleton.get().getUserInfo() == null) { return null; }
             try {
                 JSONObject request = new JSONObject();
                 request.put("Bu_ID", UserSingleton.get().getUserInfo().getBu_ID());
@@ -208,10 +208,10 @@ public class QueryStockDialog extends BaseDialog {
                 request.put("Item_ID", ids[1]);
                 WsResult response = WebServiceUtil.opAndroidStockPutLineIssueSummary(
                         credentials[0], credentials[1], request.toString());
-                if (response == null) return null;
+                if (response == null) { return null; }
                 if (!response.getResult()) {
                     String message = response.getErrorInfo();
-                    if (message != null && !message.trim().isEmpty()) errorMessage = message;
+                    if (message != null && !message.trim().isEmpty()) { errorMessage = message; }
                     return null;
                 }
                 JSONArray rows = new JSONObject(response.getInfo()).getJSONArray("Rows");
@@ -231,7 +231,7 @@ public class QueryStockDialog extends BaseDialog {
 
         @Override
         protected void onPostExecute(List<String> rows) {
-            if (!isShowing()) return;
+            if (!isShowing()) { return; }
             if (rows == null || rows.isEmpty()) {
                 lineUsageTitleTextView.setText(rows == null ? errorMessage : "该物料线别投料明细（暂无数据）");
                 lineUsageRecyclerView.setVisibility(View.GONE);

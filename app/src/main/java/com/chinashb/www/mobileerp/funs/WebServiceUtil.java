@@ -1577,7 +1577,7 @@ public class WebServiceUtil {
                     confirmed = info.has("RecoveryStatus") && "Retry".equals(info.get("RecoveryStatus").getAsString())
                             && info.has("RetryAllowed") && info.get("RetryAllowed").getAsBoolean();
                 }
-                if (confirmed) UpgradeStateStore.finishWarehouseWrite(writeKey);
+                if (confirmed) { UpgradeStateStore.finishWarehouseWrite(writeKey); }
             }
         } catch (Exception e) {
             e.printStackTrace();

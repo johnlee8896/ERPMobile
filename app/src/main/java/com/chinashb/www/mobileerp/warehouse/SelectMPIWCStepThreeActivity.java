@@ -328,7 +328,7 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
 
 
     private void finishWithPlan(MpiWcBean plan) {
-        if (isFinishing() || plan == null) return;
+        if (isFinishing() || plan == null) { return; }
         if (stockPutPicker) {
             StaticVariableUtils.selected_list = selectedLineGroup;
             StaticVariableUtils.selectedWorkCenter = selectWorkCenter;
@@ -353,7 +353,7 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
             }
 
             @Override protected void onPostExecute(List<s_WCList> groups) {
-                if (isFinishing() || pickerDestroyed) return;
+                if (isFinishing() || pickerDestroyed) { return; }
                 changeLineButton.setEnabled(true);
                 if (groups == null || groups.isEmpty()) {
                     ToastUtil.showToastShort(groups == null ? "产线组查询失败" : "当前车间没有产线组");
@@ -378,7 +378,7 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
             }
 
             @Override protected void onPostExecute(List<WorkCenter> lines) {
-                if (isFinishing() || pickerDestroyed) return;
+                if (isFinishing() || pickerDestroyed) { return; }
                 changeLineButton.setEnabled(true);
                 if (lines == null || lines.isEmpty()) {
                     ToastUtil.showToastShort(lines == null ? "产线查询失败" : "该组没有启用的产线");
@@ -405,7 +405,7 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
         dateString = sdf.format(showdate);
         txtDay.setText(dateString);
-        if (selectWorkCenter == null) return;
+        if (selectWorkCenter == null) { return; }
         subTitleTextView.setText(selectWorkCenter.getWC_Name() + "的生产计划");
         changeLineButton.setText("更换产线");
         int version = ++planQueryVersion;
@@ -475,11 +475,11 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
 
         @Override
         protected void onPostExecute(List<MpiWcBean> result) {
-            if (version != planQueryVersion || isFinishing() || pickerDestroyed) return;
+            if (version != planQueryVersion || isFinishing() || pickerDestroyed) { return; }
             mpiWcBeanList = result == null ? new ArrayList<>() : result;
             showMpiList(false);
             pbScan.setVisibility(View.INVISIBLE);
-            if (result == null) ToastUtil.showToastShort("生产计划查询失败");
+            if (result == null) { ToastUtil.showToastShort("生产计划查询失败"); }
         }
 
         @Override
@@ -566,7 +566,7 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
 
         @Override protected void onPostExecute(Void aVoid) {
             super.onPostExecute(aVoid);
-            if (version != planQueryVersion || isFinishing() || pickerDestroyed) return;
+            if (version != planQueryVersion || isFinishing() || pickerDestroyed) { return; }
             GetMWAsyncTask t = new GetMWAsyncTask(version);
             t.execute();
         }

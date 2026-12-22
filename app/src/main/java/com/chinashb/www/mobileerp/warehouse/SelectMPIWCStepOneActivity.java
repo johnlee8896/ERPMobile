@@ -40,7 +40,7 @@ public class SelectMPIWCStepOneActivity extends BaseActivity {
         String sql = "Select Case When Ac_Type=1 Then '部件' When Ac_Type=2 Then '成品' Else '' End As WCL_Type, LID, Bu_ID, ListName From WC_List Where Bu_ID="
                 + buId + " Order By Case When Ac_Type=1 Then '部件' When Ac_Type=2 Then '成品' Else '' End";
         WsResult result = WebServiceUtil.getDataTable(sql);
-        if (result == null || !result.getResult()) return null;
+        if (result == null || !result.getResult()) { return null; }
         return new Gson().fromJson(result.getErrorInfo(), new TypeToken<List<s_WCList>>() {}.getType());
     }
 

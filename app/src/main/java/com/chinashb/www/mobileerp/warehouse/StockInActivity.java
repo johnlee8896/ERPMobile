@@ -160,14 +160,14 @@ public class StockInActivity extends BaseActivity implements View.OnClickListene
             boxItemEntityList = (List<BoxItemEntity>) savedInstanceState.getSerializable("BoxItemList");
             HashMap<Long, String> savedRecommendations =
                     (HashMap<Long, String>) savedInstanceState.getSerializable("StockInRecommendations");
-            if (savedRecommendations != null) recommendations.putAll(savedRecommendations);
+            if (savedRecommendations != null) { recommendations.putAll(savedRecommendations); }
             HashSet<Long> savedRescan = (HashSet<Long>) savedInstanceState.getSerializable("StockInAwaitingRescan");
-            if (savedRescan != null) awaitingRescan.addAll(savedRescan);
+            if (savedRescan != null) { awaitingRescan.addAll(savedRescan); }
             ArrayList<Long> savedIds = (ArrayList<Long>) savedInstanceState.getSerializable("StockInTrackedIds");
-            if (savedIds != null) trackedScanDiiiIdList.addAll(savedIds);
+            if (savedIds != null) { trackedScanDiiiIdList.addAll(savedIds); }
             ArrayList<String> savedCodes = savedInstanceState.getStringArrayList("StockInScanCodes");
-            if (savedCodes != null) scanCodeList.addAll(savedCodes);
-            if (!awaitingRescan.isEmpty()) clearActualLocation();
+            if (savedCodes != null) { scanCodeList.addAll(savedCodes); }
+            if (!awaitingRescan.isEmpty()) { clearActualLocation(); }
         }
 
         boxItemAdapter = new InBoxItemAdapter(StockInActivity.this, boxItemEntityList);
@@ -456,7 +456,7 @@ public class StockInActivity extends BaseActivity implements View.OnClickListene
             String recommendation = recommendations.get(item.getDIII_ID());
             if (StockInLocationCheck.isMismatch(recommendation, item.getIstName(),
                     item.getBu_ID(), thePlace == null ? 0 : thePlace.getBu_ID())) {
-                if (firstMismatch == null) firstMismatch = item;
+                if (firstMismatch == null) { firstMismatch = item; }
                 mismatchCount++;
             }
         }
@@ -470,8 +470,8 @@ public class StockInActivity extends BaseActivity implements View.OnClickListene
         String message = "当前入库的库位和推荐库位不一致。"
                 + "\n实际库位：" + (TextUtils.isEmpty(actualLocation) ? "未返回名称" : actualLocation)
                 + "\n推荐库位：" + recommendations.get(firstMismatch.getDIII_ID());
-        if (!TextUtils.isEmpty(boxNo)) message += "\n包装：" + boxNo;
-        if (mismatchCount > 1) message += "\n有 " + mismatchCount + " 条库位不一致。";
+        if (!TextUtils.isEmpty(boxNo)) { message += "\n包装：" + boxNo; }
+        if (mismatchCount > 1) { message += "\n有 " + mismatchCount + " 条库位不一致。"; }
         message += "\n继续将按实际扫描的库位入库；取消可以重新扫码。";
 
         locationConfirmation = new AlertDialog.Builder(this)
@@ -487,7 +487,7 @@ public class StockInActivity extends BaseActivity implements View.OnClickListene
     }
 
     private void startWarehouseIn(List<BoxItemEntity> selectedItems) {
-        if (isExecutingWarehouseIn) return;
+        if (isExecutingWarehouseIn) { return; }
         isExecutingWarehouseIn = true;
         warehouseInButton.setEnabled(false);
         new AsyncExeWarehouseIn(selectedItems, new ArrayList<>(scanCodeList)).execute();
@@ -627,7 +627,7 @@ public class StockInActivity extends BaseActivity implements View.OnClickListene
         super.onDestroy();
         System.out.println("===========onDestroy");
         inputEditText.removeCallbacks(parseInputRunnable);
-        if (locationConfirmation != null) locationConfirmation.dismiss();
+        if (locationConfirmation != null) { locationConfirmation.dismiss(); }
         if (inputDialog != null && inputDialog.isShowing()) {
             inputDialog.dismiss();
         }
