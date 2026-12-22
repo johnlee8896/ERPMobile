@@ -1,17 +1,26 @@
 package com.chinashb.www.mobileerp.warehouse;
 
 import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.os.AsyncTask;
 import android.os.Bundle;
 import android.support.v7.widget.LinearLayoutManager;
 import android.support.v7.widget.RecyclerView;
 import android.text.TextUtils;
+import android.view.Gravity;
 import android.view.MenuItem;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -194,10 +203,13 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     }
 
     private void getExtras() {
-        acType = getIntent().getIntExtra("Ac_Type", 1);
-        buId = UserSingleton.get().getUserInfo() == null ? 0 : UserSingleton.get().getUserInfo().getBu_ID();
         if (isHangzhouMode()) {
+            buId = HangzhouStocktakeMainActivity.STOCKTAKE_BU_ID;
+            acType = HangzhouStocktakeMainActivity.STOCKTAKE_AC_TYPE;
             warehouseId = getIntent().getIntExtra("Hangzhou_Warehouse_ID", 0);
+        } else {
+            acType = getIntent().getIntExtra("Ac_Type", 1);
+            buId = UserSingleton.get().getUserInfo() == null ? 0 : UserSingleton.get().getUserInfo().getBu_ID();
         }
         resetTaskCodeModeToLocalDefault();
         // codex by john 2026-11-25 - 恢复此前隐藏的成品搜索与旧搜索入口
@@ -2451,6 +2463,102 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         }
     }
 
+    private static class CountPickerRow {
+        final String title, detail;
+        final boolean selected, enabled;
+
+        CountPickerRow(String title, String detail, boolean selected, boolean enabled) {
+            this.title = title;
+            this.detail = detail;
+            this.selected = selected;
+            this.enabled = enabled;
+        }
+    }
+
+    private AlertDialog.Builder countPicker(String title, CountPickerRow[] rows,
+                                            DialogInterface.OnClickListener listener) {
+        return new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setNegativeButton("取消", null)
+                .setAdapter(new ArrayAdapter<CountPickerRow>(this, android.R.layout.simple_list_item_1, rows) {
+                    @Override
+                    public boolean areAllItemsEnabled() {
+                        return false;
+                    }
+
+                    @Override
+                    public boolean isEnabled(int position) {
+                        return rows[position].enabled;
+                    }
+
+                    @Override
+                    public View getView(int position, View convertView, ViewGroup parent) {
+                        CountPickerRow row = rows[position];
+                        CountPickerRowView view = convertView instanceof CountPickerRowView
+                                ? (CountPickerRowView) convertView : new CountPickerRowView();
+                        view.bind(row);
+                        return view;
+                    }
+                }, listener);
+    }
+
+    private class CountPickerRowView extends LinearLayout {
+        private final TextView name;
+        private final TextView detail;
+        private final ImageView arrow;
+
+        CountPickerRowView() {
+            super(StockCheckPartInvCommonNewActivity.this);
+            setGravity(Gravity.CENTER_VERTICAL);
+            setMinimumHeight(pickerDp(72));
+            LinearLayout labels = new LinearLayout(getContext());
+            labels.setOrientation(VERTICAL);
+            name = new TextView(getContext());
+            name.setTextSize(16);
+            name.setTypeface(null, Typeface.BOLD);
+            labels.addView(name);
+            detail = new TextView(getContext());
+            detail.setTextSize(13);
+            detail.setPadding(0, pickerDp(3), 0, 0);
+            labels.addView(detail);
+            addView(labels, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+            arrow = new ImageView(getContext());
+            arrow.setImageResource(R.mipmap.ic_arrow_right_dark_gray);
+            LayoutParams arrowParams = new LayoutParams(pickerDp(16), pickerDp(16));
+            arrowParams.leftMargin = pickerDp(12);
+            addView(arrow, arrowParams);
+        }
+
+        void bind(CountPickerRow row) {
+            name.setText(row.title);
+            detail.setText(row.selected ? row.detail + " · 当前已选" : row.detail);
+            name.setTextColor(row.enabled ? 0xFF172A35 : 0xFF56636C);
+            detail.setTextColor(row.selected ? 0xFF126263 : 0xFF455A66);
+            arrow.setVisibility(row.enabled ? VISIBLE : INVISIBLE);
+
+            StateListDrawable states = new StateListDrawable();
+            states.addState(new int[]{android.R.attr.state_pressed}, pickerShape(0xFFD2E9E8, 0xFF488985));
+            states.addState(new int[]{android.R.attr.state_focused}, pickerShape(0xFFD2E9E8, 0xFF488985));
+            int fill = row.selected ? 0xFFE5F4F2 : (row.enabled ? 0xFFF3F7F8 : 0xFFF2F3F4);
+            int border = row.selected ? 0xFF488985 : 0xFFCCD8DD;
+            states.addState(new int[0], pickerShape(fill, border));
+            setBackground(states);
+            setPadding(pickerDp(26), pickerDp(14), pickerDp(24), pickerDp(14));
+        }
+    }
+
+    private InsetDrawable pickerShape(int fill, int border) {
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(fill);
+        background.setStroke(pickerDp(1), border);
+        background.setCornerRadius(pickerDp(6));
+        return new InsetDrawable(background, pickerDp(12), pickerDp(3), pickerDp(12), pickerDp(3));
+    }
+
+    private int pickerDp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
     private void showJobSelectDialog(String json) {
         try {
             JSONObject root = new JSONObject(json);
@@ -2459,16 +2567,16 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 ToastUtil.showFailureShort("没有可用的盘点作业，请在PC端创建后选择");
                 return;
             }
-            String[] items = new String[sessions.length()];
+            CountPickerRow[] items = new CountPickerRow[sessions.length()];
             for (int i = 0; i < sessions.length(); i++) {
                 JSONObject bean = sessions.getJSONObject(i);
-                items[i] = bean.optString("CountSession_Name", "") + "\n作业ID："
-                        + bean.optLong("CountSession_ID", 0) + "  "
-                        + countSessionStatusName(bean.optInt("SessionStatus", -1));
+                long id = bean.optLong("CountSession_ID", 0);
+                String name = bean.optString("CountSession_Name", "").trim();
+                items[i] = new CountPickerRow(TextUtils.isEmpty(name) ? "盘点作业 #" + id : name,
+                        "作业 #" + id + " · " + countSessionStatusName(bean.optInt("SessionStatus", -1)),
+                        id == countSessionId, true);
             }
-            new AlertDialog.Builder(StockCheckPartInvCommonNewActivity.this)
-                    .setTitle("选择盘点作业")
-                    .setItems(items, (dialog, which) -> {
+            countPicker("选择盘点作业", items, (dialog, which) -> {
                         JSONObject bean = sessions.optJSONObject(which);
                         if (bean != null) {
                             countSessionId = bean.optLong("CountSession_ID", 0);
@@ -2528,7 +2636,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 ToastUtil.showFailureLong("作业已启用，但该作业下尚无盘点表。请在PC端核对作业号及表归属");
                 return;
             }
-            String[] items = new String[sheets.length()];
+            CountPickerRow[] items = new CountPickerRow[sheets.length()];
             boolean hasReviewSheet = false;
             for (int i = 0; i < sheets.length(); i++) {
                 JSONObject bean = sheets.getJSONObject(i);
@@ -2536,14 +2644,15 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 if (p == 1) {
                     hasReviewSheet = true;
                 }
-                items[i] = "表ID：" + bean.optLong("CI_ID", 0)
-                        + " " + (p == 0 ? "正常盘点" : "复核")
-                        + (bean.optBoolean("Frozen", false) ? "（已冻结）" : "")
-                        + "\n" + bean.optString("CI_Name", "");
+                long id = bean.optLong("CI_ID", 0);
+                String name = bean.optString("CI_Name", "").trim();
+                boolean frozen = bean.optBoolean("Frozen", false);
+                items[i] = new CountPickerRow(TextUtils.isEmpty(name) ? "盘点表 #" + id : name,
+                        "表 #" + id + " · " + (p == 0 ? "正常盘点" : "复核")
+                                + (frozen ? " · 已冻结" : ""), id == ciId, !frozen);
             }
-            new AlertDialog.Builder(StockCheckPartInvCommonNewActivity.this)
-                    .setTitle(hasReviewSheet ? "选择盘点表" : "选择盘点表（本作业未建复核表）")
-                    .setItems(items, (dialog, which) -> {
+            countPicker(hasReviewSheet ? "选择盘点表" : "选择盘点表（本作业未建复核表）",
+                    items, (dialog, which) -> {
                         JSONObject bean = sheets.optJSONObject(which);
                         if (bean != null) {
                             if (bean.optBoolean("Frozen", false)) {

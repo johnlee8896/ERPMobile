@@ -18,7 +18,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.chinashb.www.mobileerp.BaseActivity;
-import com.chinashb.www.mobileerp.basicobject.UserInfoEntity;
 import com.chinashb.www.mobileerp.singleton.UserSingleton;
 import com.chinashb.www.mobileerp.utils.ToastUtil;
 
@@ -29,6 +28,9 @@ import com.chinashb.www.mobileerp.utils.ToastUtil;
  * 尚未发布的服务端能力，本页先明确入口与状态，避免现场误操作。
  */
 public class HangzhouStocktakeMainActivity extends BaseActivity {
+    // 杭州入口固定业务范围；登录人仍由服务端校验是否有该范围的盘点权限。
+    static final int STOCKTAKE_BU_ID = 198;
+    static final int STOCKTAKE_AC_TYPE = 1;
     private static final int COLOR_NAVY = Color.rgb(29, 68, 112);
     private static final int COLOR_BRAND = Color.rgb(40, 91, 145);
     private static final int COLOR_BRAND_LIGHT = Color.rgb(234, 242, 252);
@@ -36,7 +38,6 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
     private static final int COLOR_MUTED = Color.rgb(91, 108, 126);
     private static final int COLOR_LINE = Color.rgb(219, 227, 237);
 
-    private int buId;
     private int warehouseId;
     private TextView warehouseValueView;
 
@@ -44,7 +45,9 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-        readUserContext();
+        if (savedInstanceState != null) {
+            warehouseId = savedInstanceState.getInt("warehouseId");
+        }
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -67,8 +70,7 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
 
         content.addView(sectionTitle("当前人员与范围"));
         content.addView(infoPanel("操作人", UserSingleton.get().getHRName()));
-        content.addView(infoPanel("BU", String.valueOf(buId)
-                + "  " + safeBuName(UserSingleton.get().getUserInfo())));
+        content.addView(infoPanel("BU", STOCKTAKE_BU_ID + "  杭州胜华波"));
         content.addView(warehousePanel());
 
         content.addView(sectionTitle("盘点对象"));
@@ -103,30 +105,10 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
         setContentView(root);
     }
 
-    private void readUserContext() {
-        UserInfoEntity userInfo = UserSingleton.get().getUserInfo();
-        buId = userInfo == null ? 0 : userInfo.getBu_ID();
-        warehouseId = resolvePartWarehouseId(buId);
-    }
-
-    private int resolvePartWarehouseId(int value) {
-        switch (value) {
-            case 1:
-                return 2;
-            case 81:
-                return 131;
-            case 149:
-                return 218;
-            default:
-                return 0;
-        }
-    }
-
-    private String safeBuName(UserInfoEntity userInfo) {
-        if (userInfo == null) {
-            return "";
-        }
-        return userInfo.getBu_Name() == null ? "" : userInfo.getBu_Name();
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt("warehouseId", warehouseId);
     }
 
     private View buildTopBar() {
@@ -326,7 +308,6 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
             return;
         }
         Intent intent = new Intent(this, StockCheckPartInvCommonNewActivity.class);
-        intent.putExtra("Ac_Type", 1);
         intent.putExtra("Hangzhou_Mode", true);
         intent.putExtra("Hangzhou_Warehouse_ID", warehouseId);
         startActivity(intent);
