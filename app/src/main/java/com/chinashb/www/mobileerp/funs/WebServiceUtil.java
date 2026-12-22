@@ -5129,6 +5129,13 @@ public class WebServiceUtil {
         return ws_result;
     }
 
+    public static WsResult queryMWBatch4BackupRows(long planId, int buId) {
+        ArrayList<PropertyInfo> properties = new ArrayList<>();
+        AddPropertyInfo(properties, "MW_ID", planId);
+        AddPropertyInfo(properties, "Bu_ID", buId);
+        return parseWebAnswer(invokeSupplierWS(properties, "op_Query_MW_Batch4_BackupRows"));
+    }
+
     public static WsResult op_Commit_MW_New_Issue_Item_Improve_Batch4(Long MW_ID, int Sender, List<MWIssueItemOutParam> mwIssueItemOutParamList) {
         String webMethodName = "op_Commit_MW_New_Issue_Item_Improve_Batch4";
         ArrayList<PropertyInfo> propertyInfos = new ArrayList<>();

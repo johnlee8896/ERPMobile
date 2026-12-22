@@ -8,6 +8,7 @@ package com.chinashb.www.mobileerp.bean;
 
 import org.ksoap2.serialization.KvmSerializable;
 import org.ksoap2.serialization.PropertyInfo;
+import com.google.gson.annotations.SerializedName;
 
 import java.util.Hashtable;
 public class MWIssueItemOutParam implements KvmSerializable {
@@ -25,6 +26,8 @@ public class MWIssueItemOutParam implements KvmSerializable {
     public String Qty;
     public String AcDate;
     public String Scan_Code;
+    // Batch4 uses JSON inside the SOAP call. Other legacy SOAP fields stay unchanged.
+    @SerializedName("BackupRowIds") public String BackupRowIds;
 
     // ===== kSOAP2 必须实现的 4 个方法 =====
     @Override

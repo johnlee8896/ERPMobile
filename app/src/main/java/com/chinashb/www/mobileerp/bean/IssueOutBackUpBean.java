@@ -40,7 +40,12 @@ public class IssueOutBackUpBean implements Parcelable {
     @SerializedName("Ist_ID") private long Ist_ID;
     @SerializedName("Sub_Ist_ID") private long Sub_Ist_ID;
     @SerializedName("SMLI_ID") private long SMLI_ID;
+    @SerializedName("SMM_ID") private long SMM_ID;
     @SerializedName("SMT_ID") private long SMT_ID;
+    @SerializedName("BackupRowIds") private String backupRowIds;
+
+    public long getSMM_ID() { return SMM_ID; }
+    public String getBackupRowIds() { return backupRowIds; }
     //增加 To_Ist_ID,To_Sub_Ist_ID
     @SerializedName("To_Ist_ID") private long toIst_ID;
     @SerializedName("To_Sub_Ist_ID") private long toSub_Ist_ID;
@@ -71,6 +76,8 @@ public class IssueOutBackUpBean implements Parcelable {
         toSub_Ist_ID = in.readLong();
         isExtra = in.readInt();
         selected = in.readByte() != 0;
+        SMM_ID = in.readLong();
+        backupRowIds = in.readString();
     }
 
     @Override
@@ -95,6 +102,8 @@ public class IssueOutBackUpBean implements Parcelable {
         dest.writeLong(toSub_Ist_ID);
         dest.writeInt(isExtra);
         dest.writeByte((byte) (selected ? 1 : 0));
+        dest.writeLong(SMM_ID);
+        dest.writeString(backupRowIds);
     }
 
     @Override

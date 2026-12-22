@@ -345,6 +345,9 @@ public class MWBackUpListActivity extends BaseActivity {
                 if (result == 0) {
                     result = Long.compare(a.getToSub_Ist_ID(), b.getToSub_Ist_ID());
                 }
+                if (result == 0) {
+                    result = compareStrings(a.getBackupRowIds(), b.getBackupRowIds());
+                }
                 return result;
             }
         });
@@ -359,8 +362,10 @@ public class MWBackUpListActivity extends BaseActivity {
                     .append(bean.getToIst_ID()).append(',')
                     .append(bean.getToSub_Ist_ID()).append(',')
                     .append(bean.getSMLI_ID()).append(',')
+                    .append(bean.getSMM_ID()).append(',')
                     .append(bean.getSMT_ID()).append(',')
                     .append(bean.getQty()).append(',')
+                    .append(safe(bean.getBackupRowIds())).append(',')
                     .append(safe(bean.getScanX())).append(';');
         }
         return sha256(raw.toString());
@@ -526,34 +531,12 @@ public class MWBackUpListActivity extends BaseActivity {
 
         @Override
         protected String doInBackground(String... params) {
-
-//            String sql = "Select MB.Item_id,item_Name,Item_Version.Item_Version,Lot.LotNo ,Item_Storage_Sub.Ist_Name,ScanX,Qty,Bu_ID,HR_Name,Remark,MB.IV_ID,Lot.LotID,MB.Ist_ID,MB.Sub_Ist_ID,SMLI_ID,smmTotalQty,SMT_ID from MW_Issue_Out_BackUp  MB\n" +
-//                    "Inner Join Item on Item.item_id  = MB.item_id\n" +
-//                    "Inner Join Item_Version on Item_Version.IV_ID = MB.IV_ID\n" +
-//                    "Inner Join Lot on Lot.LotID = MB.Lot_ID\n" +
-//                    "Inner Join Item_Storage_Sub on Item_Storage_Sub.Sub_Ist_ID = mb.sub_ist_id\n" +
-//                    "where MB.MPIWC_ID =  " + mpiwc_ID;
-
-//            上面语句优化，作一合并
-            // codex by john 2026-09-04 15:27 - 查询增加 isExtra 字段用于区分额外领料备料；bit 类型不能直接 MAX，需先 CAST 成 int
-            String sql = "Select MB.Item_id, Item.item_Name, Item_Version.Item_Version, Lot.LotNo, Item_Storage_Sub.Ist_Name, " +
-                    "MB.ScanX,SUM(MB.Qty) AS Qty,Bu_ID, MB.HR_Name, MB.Remark, MB.IV_ID, Lot.LotID, " +
-                    "MB.Ist_ID, MB.Sub_Ist_ID, MAX(MB.SMLI_ID) as SMLI_ID, SUM(MB.smmTotalQty) as smmTotalQty, " +
-                    "MAX(MB.SMT_ID) as SMT_ID,To_Ist_ID,To_Sub_Ist_ID,MAX(CAST(MB.isExtra AS int)) as Is_Extra \n" +
-                    "from MW_Issue_Out_BackUp MB\n" +
-                    "Inner Join Item on Item.item_id = MB.item_id\n" +
-                    "Inner Join Item_Version on Item_Version.IV_ID = MB.IV_ID\n" +
-                    "Inner Join Lot on Lot.LotID = MB.Lot_ID\n" +
-                    "Inner Join Item_Storage_Sub on Item_Storage_Sub.Sub_Ist_ID = mb.sub_ist_id\n" +
-                    "where MB.MPIWC_ID = " + mpiwc_ID + "  and isnull(hasOut,0) = 0 " +
-                    "Group By MB.Item_id, Item.item_Name, Item_Version.Item_Version, Lot.LotNo, " +
-                    "Item_Storage_Sub.Ist_Name, MB.ScanX, Bu_ID, MB.HR_Name, MB.Remark, MB.IV_ID, " +
-                    "Lot.LotID, MB.Ist_ID, MB.Sub_Ist_ID,To_Ist_ID,To_Sub_Ist_ID";
             try {
-                WsResult result = WebServiceUtil.getDataTable(sql);
+                // Keep the server's actual reservation IDs so a new reservation is not a replay.
+                WsResult result = WebServiceUtil.queryMWBatch4BackupRows(mpiwc_ID,
+                        UserSingleton.get().getUserInfo().getBu_ID());
                 if (result != null && result.getResult()) {
-                    String jsonData = result.getErrorInfo();
-                    System.out.println("============================jsonData = " + jsonData);
+                    String jsonData = result.getInfo();
                     if (!TextUtils.isEmpty(jsonData)) {
                         return jsonData;
                     }
@@ -683,7 +666,8 @@ public class MWBackUpListActivity extends BaseActivity {
                 }
                 succeeded = wsResult.getResult();
                 if (succeeded) {
-                    return "一键出库成功！";
+                    String message = wsResult.getErrorInfo();
+                    return TextUtils.isEmpty(message) ? "一键出库成功！" : message;
                 } else {
                     return "失败！" + wsResult.getErrorInfo();
                 }
@@ -704,11 +688,12 @@ public class MWBackUpListActivity extends BaseActivity {
                 param.setIst_ID(backUpBean.getToIst_ID());
                 param.setSub_Ist_ID(backUpBean.getToSub_Ist_ID());
                 param.setSMLI_ID(backUpBean.getSMLI_ID());
-                param.setSMM_ID(0L);
+                param.setSMM_ID(backUpBean.getSMM_ID());
                 param.setSMT_ID(backUpBean.getSMT_ID());
                 param.setQty(backUpBean.getQty() + "");
                 param.setAcDate(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date()));
                 param.setScan_Code(backUpBean.getScanX());
+                param.BackupRowIds = backUpBean.getBackupRowIds();
                 paramList.add(param);
             }
 
