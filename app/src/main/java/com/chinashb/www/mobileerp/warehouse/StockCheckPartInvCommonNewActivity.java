@@ -115,7 +115,9 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
 
     private int acType = 1;
     private int buId;
-    private int warehouseId = 2;
+    private int warehouseId;
+    private boolean warehouseQueryRunning;
+    private boolean openJobsAfterWarehouse;
 
     private long scopeSessionId;
     private String scopeSessionName = "";
@@ -138,6 +140,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     private int taskNo;
     private int countCategory;
     private int sessionStatus;
+    private int jobQueryVersion;
     private List<JSONObject> currentRecords = new ArrayList<>();
     private List<JSONObject> currentItems = new ArrayList<>();
     private final Set<String> savedItemScanSet = new HashSet<>();
@@ -177,7 +180,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         getExtras();
         addTopControls();
         restoreInstanceState(savedInstanceState);
-        if (acType == 2) {
+        if (usesWarehouseOptions() && warehouseId <= 0) {
             queryProductWarehouses();
         }
     }
@@ -193,39 +196,31 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     private void getExtras() {
         acType = getIntent().getIntExtra("Ac_Type", 1);
         buId = UserSingleton.get().getUserInfo() == null ? 0 : UserSingleton.get().getUserInfo().getBu_ID();
-        if (acType == 2) {
-            warehouseId = 0;
-        } else {
-            warehouseId = resolveWarehouseId(buId);
-            int hangzhouWarehouseId = getIntent().getIntExtra("Hangzhou_Warehouse_ID", 0);
-            if (hangzhouWarehouseId > 0) {
-                warehouseId = hangzhouWarehouseId;
-            }
+        if (isHangzhouMode()) {
+            warehouseId = getIntent().getIntExtra("Hangzhou_Warehouse_ID", 0);
         }
         resetTaskCodeModeToLocalDefault();
         // codex by john 2026-11-25 - 恢复此前隐藏的成品搜索与旧搜索入口
         findViewById(R.id.check_inv_search_layout).setVisibility(View.VISIBLE);
         findViewById(R.id.check_part_inv_product_serarch_data_layout).setVisibility(View.GONE);
         if (titleLayoutManagerView != null) {
-            boolean hangzhouMode = getIntent().getBooleanExtra("Hangzhou_Mode", false);
-            titleLayoutManagerView.setTitle(hangzhouMode
+            titleLayoutManagerView.setTitle(isHangzhouMode()
                     ? "杭州胜华波盘点 - 物控仓"
                     : (acType == 2 ? "成品统一盘点（新）" : "零件盘点（新）"));
         }
     }
 
-    // codex by john 2026-11-15 - 零件盘点仓库映射，后续 BU 可继续补充
-    private int resolveWarehouseId(int buId) {
-        switch (buId) {
-            case 1:
-                return 2;
-            case 149:
-                return 218;
-            case 81:
-                return 131;
-            default:
-                return 2;
-        }
+    private boolean isHangzhouMode() {
+        return getIntent().getBooleanExtra("Hangzhou_Mode", false);
+    }
+
+    // 通用入口进入页面时向服务端查有效账本；杭州保留独立入口传来的仓库。
+    private boolean usesWarehouseOptions() {
+        return !isHangzhouMode() && (acType == 1 || acType == 2);
+    }
+
+    private String warehouseTypeName() {
+        return acType == 2 ? "成品仓" : "零件仓";
     }
 
     private void updateWarehouseContext() {
@@ -233,37 +228,43 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             return;
         }
         String text = "账类：" + acTypeName(acType) + "  BU：" + buId;
-        if (acType == 2) {
-            text += warehouseId > 0 ? "  仓库ID：" + warehouseId : "  成品仓：未选择";
-        } else {
-            text += "  仓库ID：" + warehouseId;
-        }
+        text += warehouseId > 0 ? "  仓库ID：" + warehouseId : "  仓库：未选择";
         warehouseContextTextView.setText(text);
     }
 
     private void queryProductWarehouses() {
+        if (warehouseQueryRunning) {
+            return;
+        }
+        warehouseQueryRunning = true;
         new ProductWarehouseQueryAsyncTask().execute();
     }
 
     private boolean ensureWarehouseReady() {
-        if (acType != 2 || warehouseId > 0) {
+        if (warehouseId > 0) {
             return true;
         }
-        ToastUtil.showFailureShort("请先选择成品仓");
-        queryProductWarehouses();
+        if (usesWarehouseOptions()) {
+            openJobsAfterWarehouse = true;
+            queryProductWarehouses();
+        } else {
+            ToastUtil.showFailureShort("未取得盘点仓库，请返回盘点入口重新选择");
+        }
         return false;
     }
 
     private void showProductWarehouseDialog(List<ProductWarehouseOptionBean> options) {
-        if (options == null || options.isEmpty()) {
-            ToastUtil.showFailureShort("没有可用成品仓，请核对账本或权限");
+        if (options == null) {
+            openJobsAfterWarehouse = false;
+            ToastUtil.showFailureShort("查询盘点仓库失败，请重试或联系管理员");
             return;
         }
 
         List<ProductWarehouseOptionBean> uniqueOptions = new ArrayList<>();
         List<Long> ambiguousWarehouseIds = new ArrayList<>();
         for (ProductWarehouseOptionBean option : options) {
-            if (option == null) {
+            if (option == null || option.getBuId() != buId || option.getAcType() != acType
+                    || option.getWarehouseId() <= 0 || option.getWarehouseId() > Integer.MAX_VALUE) {
                 continue;
             }
             boolean duplicated = false;
@@ -288,7 +289,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         }
 
         if (!ambiguousWarehouseIds.isEmpty()) {
-            StringBuilder message = new StringBuilder("以下成品仓挂接多本成品账，请联系管理员核对：");
+            StringBuilder message = new StringBuilder("以下仓库挂接多本同类有效账本，请联系管理员核对：");
             for (Long warehouseIdValue : ambiguousWarehouseIds) {
                 message.append("\n仓库ID ").append(warehouseIdValue);
             }
@@ -302,7 +303,11 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             }
         }
         if (selectableOptions.isEmpty()) {
-            ToastUtil.showFailureShort("没有可用的无歧义成品仓");
+            openJobsAfterWarehouse = false;
+            if (ambiguousWarehouseIds.isEmpty()) {
+                ToastUtil.showFailureLong("未查到当前车间可用的" + warehouseTypeName()
+                        + "，请核对有效账本、仓库挂接和盘点权限");
+            }
             return;
         }
         if (selectableOptions.size() == 1) {
@@ -318,9 +323,10 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     + "  账本ID：" + option.getAcBookId();
         }
         new AlertDialog.Builder(this)
-                .setTitle("选择成品仓")
+                .setTitle("选择" + warehouseTypeName())
                 .setItems(names, (dialog, which) ->
                         selectProductWarehouse(selectableOptions.get(which)))
+                .setOnCancelListener(dialog -> openJobsAfterWarehouse = false)
                 .show();
     }
 
@@ -328,7 +334,16 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         if (option == null) {
             return;
         }
-        warehouseId = (int) option.getWarehouseId();
+        boolean showJobs = openJobsAfterWarehouse || acType == 2;
+        openJobsAfterWarehouse = false;
+        int selectedWarehouseId = (int) option.getWarehouseId();
+        if (selectedWarehouseId == warehouseId) {
+            if (showJobs && countSessionId <= 0) {
+                new JobQueryAsyncTask("Jobs").execute();
+            }
+            return;
+        }
+        warehouseId = selectedWarehouseId;
         updateWarehouseContext();
         countSessionId = 0;
         countSessionName = "";
@@ -348,7 +363,9 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         updateTaskInfo();
         updateInventorySessionText();
         updateTaskModeSwitchButton();
-        new JobQueryAsyncTask("Jobs").execute();
+        if (showJobs) {
+            new JobQueryAsyncTask("Jobs").execute();
+        }
     }
 
     private class ProductWarehouseQueryAsyncTask extends AsyncTask<Void, Void, List<ProductWarehouseOptionBean>> {
@@ -357,6 +374,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             try {
                 JSONObject json = new JSONObject();
                 json.put("Bu_ID", buId);
+                json.put("Ac_Type", acType);
                 WsResult result = WebServiceUtil.op_CheckInventory_ProductWarehousesV3_New(json.toString());
                 if (result == null || !result.getResult() || TextUtils.isEmpty(result.getInfo())) {
                     return null;
@@ -371,6 +389,10 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
 
         @Override
         protected void onPostExecute(List<ProductWarehouseOptionBean> options) {
+            warehouseQueryRunning = false;
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
             productWarehouseOptions = options;
             showProductWarehouseDialog(options);
         }
@@ -562,9 +584,9 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         updateWarehouseContext();
         panel.addView(warehouseContextTextView);
 
-        if (acType == 2) {
+        if (usesWarehouseOptions()) {
             selectWarehouseButton = new Button(this);
-            selectWarehouseButton.setText("选择成品仓");
+            selectWarehouseButton.setText("选择" + warehouseTypeName());
             selectWarehouseButton.setLayoutParams(new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -1952,8 +1974,13 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             long labelId = candidate.optLong("LabelCI_ID", candidate.optLong("CI_ID", 0));
             int no = candidate.optInt("No", 0);
             int mode = candidate.optInt("CompareMode", 0);
-            names[i] = "原表 " + labelId + "  第 " + no + " 号"
-                    + "\n" + candidate.optString("WorkAreaDescription", "")
+            String locationName = candidate.isNull("LocationName")
+                    ? "" : candidate.optString("LocationName", "").trim();
+            String workArea = candidate.isNull("WorkAreaDescription")
+                    ? "" : candidate.optString("WorkAreaDescription", "").trim();
+            names[i] = (TextUtils.isEmpty(locationName) ? "库位：本次扫描库位" : "库位：" + locationName)
+                    + "\n原表 " + labelId + "  第 " + no + " 号"
+                    + (TextUtils.isEmpty(workArea) || workArea.equals(locationName) ? "" : "\n负责区域：" + workArea)
                     + "\n比较模式：" + (mode == 1 ? "按真实批次" : "按物料");
         }
 
@@ -2357,6 +2384,9 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     private class JobQueryAsyncTask extends AsyncTask<Void, Void, WsResult> {
         private final String view;
         private final String searchText;
+        private final int requestWarehouseId;
+        private final long requestSessionId;
+        private final int requestVersion;
 
         JobQueryAsyncTask(String view) {
             this(view, "");
@@ -2365,17 +2395,20 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         JobQueryAsyncTask(String view, String searchText) {
             this.view = view;
             this.searchText = searchText;
+            requestWarehouseId = warehouseId;
+            requestSessionId = "Jobs".equals(view) ? 0 : countSessionId;
+            requestVersion = ++jobQueryVersion;
         }
 
         @Override
         protected WsResult doInBackground(Void... params) {
             try {
                 JSONObject json = new JSONObject();
-                json.put("Warehouse_ID", warehouseId);
+                json.put("Warehouse_ID", requestWarehouseId);
                 json.put("Bu_ID", buId);
                 json.put("Ac_Type", acType);
                 json.put("View", view);
-                json.put("CountSession_ID", view.equals("Jobs") ? 0 : countSessionId);
+                json.put("CountSession_ID", requestSessionId);
                 json.put("SearchText", searchText);
                 return WebServiceUtil.op_CheckInventory_JobQueryV3_New(json.toString());
             } catch (Exception e) {
@@ -2385,6 +2418,12 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
 
         @Override
         protected void onPostExecute(WsResult result) {
+            // 切仓或重选作业后，旧工作台的回包不能覆盖新作业的盘点表。
+            if (isFinishing() || isDestroyed() || requestVersion != jobQueryVersion
+                    || requestWarehouseId != warehouseId
+                    || (!"Jobs".equals(view) && requestSessionId != countSessionId)) {
+                return;
+            }
             if (result == null || !result.getResult()) {
                 showError(result, "查询盘点作业失败");
                 return;
@@ -2399,6 +2438,19 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         }
     }
 
+    private String countSessionStatusName(int status) {
+        switch (status) {
+            case 0:
+                return "未启用";
+            case 1:
+                return "已启用";
+            case 2:
+                return "已结束";
+            default:
+                return "状态未知";
+        }
+    }
+
     private void showJobSelectDialog(String json) {
         try {
             JSONObject root = new JSONObject(json);
@@ -2410,7 +2462,9 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             String[] items = new String[sessions.length()];
             for (int i = 0; i < sessions.length(); i++) {
                 JSONObject bean = sessions.getJSONObject(i);
-                items[i] = bean.optString("CountSession_Name", "") + "\n作业ID：" + bean.optLong("CountSession_ID", 0);
+                items[i] = bean.optString("CountSession_Name", "") + "\n作业ID："
+                        + bean.optLong("CountSession_ID", 0) + "  "
+                        + countSessionStatusName(bean.optInt("SessionStatus", -1));
             }
             new AlertDialog.Builder(StockCheckPartInvCommonNewActivity.this)
                     .setTitle("选择盘点作业")
@@ -2449,37 +2503,69 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         try {
             JSONObject root = new JSONObject(json);
             JSONObject session = firstObject(root, "Session");
-            if (session != null) {
-                sessionStateVersion = session.optString("StateVersion", sessionStateVersion);
-                countCategory = session.optInt("CountCategory", countCategory);
-                sessionStatus = session.optInt("SessionStatus", sessionStatus);
-                applyServerTaskCodeMode(session.optString("TaskCodeMode", ""));
-                needsLocationForPolicy = session.optBoolean("NeedsLocationForPolicy", false);
-                applyCountCategoryUi();
+            if (session == null || session.optLong("CountSession_ID", 0) != countSessionId) {
+                ToastUtil.showFailureLong("未取得当前作业的信息，请从作业列表重新选择");
+                return;
             }
+            int currentStatus = session.optInt("SessionStatus", -1);
+            if (currentStatus != 1) {
+                if (currentStatus == 0) {
+                    ToastUtil.showFailureLong("当前盘点作业尚未启用，请在PC端启用后再选择盘点表");
+                } else if (currentStatus == 2) {
+                    ToastUtil.showFailureLong("当前盘点作业已结束，不能继续盘点或复核，可查看结果");
+                } else {
+                    ToastUtil.showFailureLong("未取得当前作业的有效状态，请重新选择作业");
+                }
+                return;
+            }
+            sessionStateVersion = session.optString("StateVersion", sessionStateVersion);
             JSONArray sheets = root.optJSONArray("Sheets");
-            if (sheets == null || sheets.length() == 0) {
-                ToastUtil.showFailureShort("当前作业没有可用的盘点表，请在PC端创建后选择");
+            if (sheets == null) {
+                ToastUtil.showFailureLong("服务未返回盘点表列表，请重试或核对服务版本");
+                return;
+            }
+            if (sheets.length() == 0) {
+                ToastUtil.showFailureLong("作业已启用，但该作业下尚无盘点表。请在PC端核对作业号及表归属");
                 return;
             }
             String[] items = new String[sheets.length()];
+            boolean hasReviewSheet = false;
             for (int i = 0; i < sheets.length(); i++) {
                 JSONObject bean = sheets.getJSONObject(i);
                 int p = bean.optInt("Purpose", 0);
+                if (p == 1) {
+                    hasReviewSheet = true;
+                }
                 items[i] = "表ID：" + bean.optLong("CI_ID", 0)
                         + " " + (p == 0 ? "正常盘点" : "复核")
+                        + (bean.optBoolean("Frozen", false) ? "（已冻结）" : "")
                         + "\n" + bean.optString("CI_Name", "");
             }
             new AlertDialog.Builder(StockCheckPartInvCommonNewActivity.this)
-                    .setTitle("选择盘点表")
+                    .setTitle(hasReviewSheet ? "选择盘点表" : "选择盘点表（本作业未建复核表）")
                     .setItems(items, (dialog, which) -> {
                         JSONObject bean = sheets.optJSONObject(which);
                         if (bean != null) {
+                            if (bean.optBoolean("Frozen", false)) {
+                                ToastUtil.showFailureLong("所选盘点表已冻结，不能录入。请选择其他表或联系管理员");
+                                return;
+                            }
+                            // 先确定表和用途，再重置上一张表的任务、库位及扫码去重记录。
+                            sessionStatus = currentStatus;
+                            countCategory = session.optInt("CountCategory", countCategory);
                             ciId = bean.optLong("CI_ID", 0);
                             purpose = bean.optInt("Purpose", 0);
+                            applyServerTaskCodeMode(session.optString("TaskCodeMode", ""));
+                            needsLocationForPolicy = session.optBoolean("NeedsLocationForPolicy", false);
                             applyServerTaskCodeMode(bean.optString("TaskCodeMode", ""));
                             needsLocationForPolicy = bean.optBoolean("NeedsLocationForPolicy", needsLocationForPolicy);
+                            applyCountCategoryUi();
+                            labelCiId = 0;
+                            taskNo = 0;
                             resetAllAfterComplete();
+                            lastProcessedBarcode = "";
+                            lastProcessedBarcodeTime = 0;
+                            inputEditText.setText("");
                             legacyTaskScanRequired = shouldScanTaskCodeForCurrentMode();
                             pendingBindLocationBarcode = "";
                             pendingBindRequestId = "";
