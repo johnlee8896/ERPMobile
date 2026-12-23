@@ -1,14 +1,17 @@
 package com.chinashb.www.mobileerp.warehouse;
 
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.app.ProgressDialog;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.os.AsyncTask;
 import android.os.Bundle;
 import android.os.AsyncTask;
 import android.support.annotation.Nullable;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -18,9 +21,18 @@ import android.widget.TextView;
 
 import com.chinashb.www.mobileerp.BaseActivity;
 import com.chinashb.www.mobileerp.basicobject.WsResult;
+import com.chinashb.www.mobileerp.commonactivity.CustomScannerActivity;
+import com.chinashb.www.mobileerp.funs.WebServiceUtil;
+import com.chinashb.www.mobileerp.plan.PlanCredentialSession;
+import com.chinashb.www.mobileerp.basicobject.WsResult;
 import com.chinashb.www.mobileerp.funs.WebServiceUtil;
 import com.chinashb.www.mobileerp.singleton.UserSingleton;
 import com.chinashb.www.mobileerp.utils.ToastUtil;
+import com.google.zxing.integration.android.IntentIntegrator;
+import com.google.zxing.integration.android.IntentResult;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -44,6 +56,8 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
     private static final int COLOR_INK = Color.rgb(25, 44, 65);
     private static final int COLOR_MUTED = Color.rgb(91, 108, 126);
     private static final int COLOR_LINE = Color.rgb(219, 227, 237);
+    private JSONObject taskForScan;
+    private boolean taskRequestRunning;
     private LinearLayout taskContainer;
     private TextView taskStatusView;
     private MyTasksAsyncTask myTasksAsyncTask;
@@ -89,6 +103,8 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
 
         content.addView(sectionTitle("盘点对象"));
 
+        content.addView(modeButton("我的任务", "杭州物控仓 · 不停线派发试点", true,
+                v -> requestTaskOperation(1, null, null)));
         content.addView(modeButton(
                 "物控管理仓",
                 "EOS 零件账 + 金蝶三方核对",
@@ -454,6 +470,144 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
             }
             showMyTasks(result.getInfo());
         }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        IntentResult result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
+        if (result == null) {
+            super.onActivityResult(requestCode, resultCode, data);
+            return;
+        }
+        JSONObject task = taskForScan;
+        taskForScan = null;
+        if (task != null && !TextUtils.isEmpty(result.getContents())) {
+            requestTaskOperation(1, task, result.getContents().trim());
+        }
+    }
+
+    private void requestTaskOperation(int page, JSONObject task, String barcode) {
+        if (taskRequestRunning) {
+            return;
+        }
+        String name = PlanCredentialSession.getEncryptedHrName();
+        String password = PlanCredentialSession.getEncryptedPw();
+        if (TextUtils.isEmpty(name) || TextUtils.isEmpty(password)) {
+            ToastUtil.showFailureLong("请重新登录后查询杭州盘点任务");
+            return;
+        }
+        taskRequestRunning = true;
+        new AsyncTask<Void, Void, JSONObject>() {
+            private String failure;
+
+            @Override
+            protected JSONObject doInBackground(Void... params) {
+                try {
+                    JSONObject query = new JSONObject();
+                    query.put("Bu_ID", STOCKTAKE_BU_ID);
+                    int warehouseId = task == null ? loadPilotWarehouse() : task.getInt("Warehouse_ID");
+                    query.put("Warehouse_ID", warehouseId);
+                    WsResult reply;
+                    if (task == null) {
+                        query.put("Page", page);
+                        reply = WebServiceUtil.queryHangzhouStocktakeTasks(name, password, query.toString());
+                    } else {
+                        query.put("Plan_ID", task.getString("Plan_ID"));
+                        query.put("Task_ID", task.getString("Task_ID"));
+                        query.put("PlanVersion", task.getInt("PlanVersion"));
+                        query.put("LocationBarcode", barcode);
+                        reply = WebServiceUtil.verifyHangzhouStocktakeLocation(name, password, query.toString());
+                    }
+                    return readTaskReply(reply);
+                } catch (IllegalStateException e) {
+                    failure = e.getMessage();
+                } catch (Exception e) {
+                    failure = "未能读取杭州盘点服务，请稍后重试";
+                }
+                return null;
+            }
+
+            @Override
+            protected void onPostExecute(JSONObject result) {
+                taskRequestRunning = false;
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (result == null) {
+                    ToastUtil.showFailureLong(failure);
+                } else if (task == null) {
+                    showMyTasks(result, page);
+                } else if (result.optBoolean("LocationVerified")) {
+                    ToastUtil.showSuccessShort("区域已核对：" + result.optString("Area", ""));
+                }
+            }
+        }.execute();
+    }
+
+    private int loadPilotWarehouse() throws Exception {
+        JSONObject query = new JSONObject();
+        query.put("Bu_ID", STOCKTAKE_BU_ID);
+        query.put("Ac_Type", STOCKTAKE_AC_TYPE);
+        JSONObject response = readTaskReply(WebServiceUtil.op_CheckInventory_ProductWarehousesV3_New(query.toString()));
+        JSONArray warehouses = response.optJSONArray("Warehouses");
+        if (warehouses != null && warehouses.length() == 1) {
+            JSONObject option = warehouses.getJSONObject(0);
+            int id = option.getInt("Warehouse_ID");
+            if (id > 0 && option.optInt("Bu_ID") == STOCKTAKE_BU_ID
+                    && option.optInt("Ac_Type") == STOCKTAKE_AC_TYPE) {
+                return id;
+            }
+        }
+        throw new IllegalStateException("请确认杭州试点只配置一个有效零件仓和账本");
+    }
+
+    private JSONObject readTaskReply(WsResult reply) throws Exception {
+        if (reply == null) {
+            throw new IllegalStateException("杭州盘点服务未返回结果");
+        }
+        if (!reply.getResult()) {
+            throw new IllegalStateException(reply.getErrorInfo());
+        }
+        return new JSONObject(reply.getInfo());
+    }
+
+    private void showMyTasks(JSONObject result, int page) {
+        JSONArray tasks = result.optJSONArray("Tasks");
+        if (tasks == null) {
+            ToastUtil.showFailureLong("服务未返回任务列表");
+            return;
+        }
+        String[] rows = new String[tasks.length()];
+        for (int i = 0; i < tasks.length(); i++) {
+            JSONObject task = tasks.optJSONObject(i);
+            if (task != null) {
+                rows[i] = task.optString("Area") + "  ›\n"
+                        + task.optString("PlanName", task.optString("Plan_ID")) + " · "
+                        + ("REVIEW".equals(task.optString("Role")) ? "复核" : "初盘")
+                        + ("INITIAL_PENDING".equals(task.optString("PolicyCode")) ? " · 初盘未完成" : " · 待扫区域");
+            }
+        }
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this)
+                .setTitle("我的任务 · 第 " + page + " 页")
+                .setNegativeButton(page > 1 ? "上一页" : "关闭", (window, which) -> {
+                    if (page > 1) {
+                        requestTaskOperation(page - 1, null, null);
+                    }
+                });
+        if (rows.length == 0) {
+            dialog.setMessage("目前没有待办任务");
+        } else {
+            dialog.setItems(rows, (window, which) -> {
+                taskForScan = tasks.optJSONObject(which);
+                if (taskForScan != null) {
+                    new IntentIntegrator(this).setCaptureActivity(CustomScannerActivity.class).initiateScan();
+                }
+            });
+        }
+        if (result.optBoolean("HasMore")) {
+            dialog.setPositiveButton("下一页", (window, which) -> requestTaskOperation(page + 1, null, null));
+        }
+        dialog.show();
     }
 
     private int dip(int value) {

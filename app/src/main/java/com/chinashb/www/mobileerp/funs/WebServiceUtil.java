@@ -6246,6 +6246,15 @@ public class WebServiceUtil {
                 encryptedHrName, encryptedPw, queryJson);
     }
 
+    // 杭州派发试点只读取本人待办和校验区域，不提交盘点数量。
+    public static WsResult queryHangzhouStocktakeTasks(String name, String password, String query) {
+        return callAndroidPlanManage("op_Hangzhou_Stocktake_MyTasks", name, password, query);
+    }
+
+    public static WsResult verifyHangzhouStocktakeLocation(String name, String password, String query) {
+        return callAndroidPlanManage("op_Hangzhou_Stocktake_ResolveContext", name, password, query);
+    }
+
     private static WsResult callAndroidPlanManage(
             String webMethodName, String encryptedHrName,
             String encryptedPw, String queryJson) {
