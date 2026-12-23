@@ -13,7 +13,6 @@ import android.os.Bundle;
 import android.support.annotation.NonNull;
 import android.support.design.widget.BottomNavigationView;
 import android.support.design.widget.FloatingActionButton;
-import android.support.v7.app.ActionBar;
 import android.text.TextUtils;
 import android.view.MenuItem;
 import android.view.View;
@@ -68,7 +67,6 @@ public class TaskMainNewActivity extends BaseActivity {
     private BottomNavigationView.OnNavigationItemSelectedListener mOnNavigationItemSelectedListener
             = new BottomNavigationView.OnNavigationItemSelectedListener() {
 
-        @Override
         public boolean onNavigationItemSelected(@NonNull MenuItem item) {
             switch (item.getItemId()) {
                 case R.id.navigation_task_myall:
@@ -93,7 +91,6 @@ public class TaskMainNewActivity extends BaseActivity {
         }
     };
 
-    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_task_layout);
@@ -102,7 +99,6 @@ public class TaskMainNewActivity extends BaseActivity {
 //        HR_ID = UserSingleton.get().getHRID();
 
 
-        setHomeButton();
 
 //        recyclerView = (RecyclerView) findViewById(R.id.rv_task_list);
 //        emptyManageView = (EmptyLayoutManageView) findViewById(R.id.task_emptyManager);
@@ -125,23 +121,7 @@ public class TaskMainNewActivity extends BaseActivity {
 
     }
 
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        switch (item.getItemId()) {
-            case android.R.id.home:
-                this.finish(); // back button
-                return true;
-        }
-        return super.onOptionsItemSelected(item);
-    }
 
-    protected void setHomeButton() {
-        ActionBar actionBar = getSupportActionBar();
-        if (actionBar != null) {
-            actionBar.setHomeButtonEnabled(true);
-            actionBar.setDisplayHomeAsUpEnabled(true);
-        }
-    }
 
 
     protected void LoadTasks() {
@@ -155,7 +135,6 @@ public class TaskMainNewActivity extends BaseActivity {
 
     private class GetTaskAsyncTask extends AsyncTask<String, Void, List<TaskBean>> {
 
-        @Override
         protected List<TaskBean> doInBackground(String... params) {
 
 
@@ -178,7 +157,6 @@ public class TaskMainNewActivity extends BaseActivity {
             return beanList;
         }
 
-        @Override
         protected void onPreExecute() {
             //pbScan.setVisibility(View.VISIBLE);
             if (progressDialog == null) {
@@ -187,7 +165,6 @@ public class TaskMainNewActivity extends BaseActivity {
             progressDialog.show();
         }
 
-        @Override
         protected void onPostExecute(List<TaskBean> beanList) {
 
 
@@ -198,7 +175,6 @@ public class TaskMainNewActivity extends BaseActivity {
             bindObjectListsToAdapter(beanList);
         }
 
-        @Override
         protected void onProgressUpdate(Void... values) {
         }
 

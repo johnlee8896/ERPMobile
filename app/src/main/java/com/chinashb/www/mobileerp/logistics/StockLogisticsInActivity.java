@@ -15,7 +15,6 @@ import android.support.v7.widget.LinearLayoutManager;
 import android.support.v7.widget.RecyclerView;
 import android.text.Editable;
 import android.text.TextUtils;
-import android.view.MenuItem;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -56,7 +55,6 @@ import java.util.List;
 public class StockLogisticsInActivity extends BaseActivity implements View.OnClickListener {
     BroadcastReceiver mFoundReceiver = new BroadcastReceiver() {
 
-        @Override
         public void onReceive(Context context, Intent intent) {
             String action = intent.getAction();
             //找到设备
@@ -98,7 +96,6 @@ public class StockLogisticsInActivity extends BaseActivity implements View.OnCli
     private final ArrayList<String> pendingBoxScanQueue = new ArrayList<>();
     private final ArrayList<Long> trackedScanDiiiIdList = new ArrayList<>();
     private final Runnable parseInputRunnable = new Runnable() {
-        @Override
         public void run() {
             if (!TextUtils.isEmpty(pendingScanText)) {
                 parseScanResult(pendingScanText);
@@ -107,7 +104,6 @@ public class StockLogisticsInActivity extends BaseActivity implements View.OnCli
     };
     //// TODO: 2020/1/9 以后要优化，暂时先解决Can't toast on a thread that has not called Looper.prepare() 的问题
     private Handler handler = new Handler() {
-        @Override
         public void handleMessage(Message msg) {
             super.handleMessage(msg);
             if (msg.what == 0) {
@@ -122,7 +118,6 @@ public class StockLogisticsInActivity extends BaseActivity implements View.OnCli
         }
     };
 
-    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
@@ -138,7 +133,6 @@ public class StockLogisticsInActivity extends BaseActivity implements View.OnCli
         stockSwitch = findViewById(R.id.stock_logistics_setting_open_suggest_stock_Switch);
         switchLayout = findViewById(R.id.stock_logistics_setting_open_suggest_stock_Layout);
 
-        setHomeButton();
 
 
         boxItemAdapter = new InBoxItemAdapter(StockLogisticsInActivity.this, boxItemEntityList);
@@ -149,7 +143,6 @@ public class StockLogisticsInActivity extends BaseActivity implements View.OnCli
 
     }
 
-    @Override
     protected void onResume() {
         //设置为竖屏
         if (getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
@@ -165,7 +158,6 @@ public class StockLogisticsInActivity extends BaseActivity implements View.OnCli
         scanAreaButton.setOnClickListener(this);
         warehouseInButton.setOnClickListener(this);
         inputEditText.addTextChangedListener(new TextWatcherImpl() {
-            @Override
 protected void onTextChangedSafe(CharSequence text) {
                 String textValue = text == null ? "" : text.toString();
                 if (textValue.length() > 7 ) {
@@ -178,7 +170,6 @@ protected void onTextChangedSafe(CharSequence text) {
         switchLayout.setOnClickListener(this);
 
         stockSwitch.setOnClickListener(new View.OnClickListener() {
-            @Override
             public void onClick(View v) {
                 boolean isChecked = stockSwitch.isChecked();
                 if (isChecked) {
@@ -191,25 +182,8 @@ protected void onTextChangedSafe(CharSequence text) {
         });
     }
 
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        switch (item.getItemId()) {
-            case android.R.id.home:
-                this.finish(); // back button
-                return true;
-        }
-        return super.onOptionsItemSelected(item);
-    }
 
-    protected void setHomeButton() {
-        android.support.v7.app.ActionBar actionBar = getSupportActionBar();
-        if (actionBar != null) {
-            actionBar.setHomeButtonEnabled(true);
-            actionBar.setDisplayHomeAsUpEnabled(true);
-        }
-    }
 
-    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         IntentResult result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
         if (result != null) {
@@ -222,7 +196,6 @@ protected void onTextChangedSafe(CharSequence text) {
         }
     }
 
-    @Override
     public void onClick(View view) {
         if (view == addTrayScannerButton) {
             //scanContent= "VG/404731";
@@ -367,7 +340,6 @@ protected void onTextChangedSafe(CharSequence text) {
 
 
                     builder.setOnViewClickListener(new OnDialogViewClickListener() {
-                        @Override
                         public void onViewClick(Dialog dialog, View v, int tag) {
                             switch (tag) {
                                 case CommAlertDialog.TAG_CLICK_LEFT:
@@ -391,7 +363,6 @@ protected void onTextChangedSafe(CharSequence text) {
         }
     }
 
-    @Override
     protected void onDestroy() {
         super.onDestroy();
         System.out.println("===========onDestroy");
@@ -412,7 +383,6 @@ protected void onTextChangedSafe(CharSequence text) {
             return;
         }
         mRecyclerView.post(new Runnable() {
-            @Override
             public void run() {
                 if (boxItemAdapter != null) {
                     boxItemAdapter.notifyDataSetChanged();
@@ -486,7 +456,6 @@ protected void onTextChangedSafe(CharSequence text) {
         return selectedList;
     }
 
-    @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
 
@@ -502,7 +471,6 @@ protected void onTextChangedSafe(CharSequence text) {
             this.requestScanContent = requestScanContent;
         }
 
-        @Override
         protected Void doInBackground(String... params) {
             BoxItemEntity boxItemEntity = WebServiceUtil.op_Check_Logistics_DS_Item_Income_Barcode(requestScanContent);
 
@@ -570,7 +538,6 @@ protected void onTextChangedSafe(CharSequence text) {
         }
 
 
-        @Override
         protected void onPostExecute(Void result) {
             //tv.setText(fahren + "∞ F");
             if (scanBoxItemEntity != null) {
@@ -594,12 +561,10 @@ protected void onTextChangedSafe(CharSequence text) {
             //pbScan.setVisibility(View.INVISIBLE);
         }
 
-        @Override
         protected void onPreExecute() {
             //pbScan.setVisibility(View.VISIBLE);
         }
 
-        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
@@ -613,7 +578,6 @@ protected void onTextChangedSafe(CharSequence text) {
             this.requestScanContent = requestScanContent;
         }
 
-        @Override
         protected Void doInBackground(String... params) {
             istPlaceEntity = WebServiceUtil.op_Check_Logistics_IST_Barcode(requestScanContent);
             if (istPlaceEntity.getResult()) {
@@ -631,7 +595,6 @@ protected void onTextChangedSafe(CharSequence text) {
             return null;
         }
 
-        @Override
         protected void onPostExecute(Void result) {
             //tv.setText(fahren + "∞ F");
             inputEditText.setText("");
@@ -657,7 +620,6 @@ protected void onTextChangedSafe(CharSequence text) {
             this.selectedList = buildSelectedBoxItemList();
         }
 
-        @Override
         protected Void doInBackground(String... params) {
 
             int count = 0;
@@ -696,7 +658,6 @@ protected void onTextChangedSafe(CharSequence text) {
 //            }
 //        }
 
-        @Override
         protected void onPostExecute(Void result) {
             //tv.setText(fahren + "∞ F");
             if (!successList.isEmpty()) {
@@ -715,12 +676,10 @@ protected void onTextChangedSafe(CharSequence text) {
             //pbScan.setVisibility(View.INVISIBLE);
         }
 
-        @Override
         protected void onPreExecute() {
             //pbScan.setVisibility(View.VISIBLE);
         }
 
-        @Override
         protected void onProgressUpdate(Void... values) {
         }
     }

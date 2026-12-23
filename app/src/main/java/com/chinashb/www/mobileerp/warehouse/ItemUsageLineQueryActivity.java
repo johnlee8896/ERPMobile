@@ -5,7 +5,6 @@ import android.os.AsyncTask;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.KeyEvent;
-import android.view.MenuItem;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
@@ -45,11 +44,9 @@ public class ItemUsageLineQueryActivity extends BaseActivity implements View.OnC
     private ItemUsageLineQueryAdapter adapter;
     private long requestId;
 
-    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_item_usage_line_query);
-        setHomeButton();
 
         itemIdEditText = findViewById(R.id.et_item_usage_item_id);
         searchButton = findViewById(R.id.btn_item_usage_search);
@@ -71,7 +68,6 @@ public class ItemUsageLineQueryActivity extends BaseActivity implements View.OnC
         });
     }
 
-    @Override
     protected void onResume() {
         if (getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
@@ -80,29 +76,13 @@ public class ItemUsageLineQueryActivity extends BaseActivity implements View.OnC
         AppUtil.forceHideInputMethod(this);
     }
 
-    @Override
     public void onClick(View v) {
         if (v == searchButton) {
             search();
         }
     }
 
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        if (item.getItemId() == android.R.id.home) {
-            finish();
-            return true;
-        }
-        return super.onOptionsItemSelected(item);
-    }
 
-    protected void setHomeButton() {
-        android.support.v7.app.ActionBar actionBar = getSupportActionBar();
-        if (actionBar != null) {
-            actionBar.setHomeButtonEnabled(true);
-            actionBar.setDisplayHomeAsUpEnabled(true);
-        }
-    }
 
     private void search() {
         AppUtil.forceHideInputMethod(this);
@@ -148,7 +128,6 @@ public class ItemUsageLineQueryActivity extends BaseActivity implements View.OnC
             this.currentRequestId = currentRequestId;
         }
 
-        @Override
         protected QueryResult doInBackground(Long... params) {
             long itemId = params.length > 0 ? params[0] : 0L;
             int buId = UserSingleton.get().getUserInfo().getBu_ID();
@@ -194,7 +173,6 @@ public class ItemUsageLineQueryActivity extends BaseActivity implements View.OnC
             }
         }
 
-        @Override
         protected void onPostExecute(QueryResult result) {
             if (currentRequestId != requestId) {
                 return;

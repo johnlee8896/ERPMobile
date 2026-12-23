@@ -11,7 +11,6 @@ import android.support.annotation.RequiresApi;
 import android.support.v7.widget.LinearLayoutManager;
 import android.support.v7.widget.RecyclerView;
 import android.text.TextUtils;
-import android.view.MenuItem;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -80,7 +79,6 @@ public class StockInZhuanKouActivity extends BaseActivity {
     private boolean isExecutingWarehouseIn;
 
     private final Handler handler = new Handler() {
-        @Override
         public void handleMessage(Message msg) {
             super.handleMessage(msg);
             if (msg.what == 0) {
@@ -94,7 +92,6 @@ public class StockInZhuanKouActivity extends BaseActivity {
         }
     };
 
-    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
@@ -105,7 +102,6 @@ public class StockInZhuanKouActivity extends BaseActivity {
         boxRecyclerView.setLayoutManager(new LinearLayoutManager(this));
         boxRecyclerView.setItemAnimator(null);
         boxRecyclerView.setAdapter(boxItemAdapter);
-        setHomeButton();
         setViewsListener();
 
         int currentCompanyId = UserSingleton.get().getUserInfo().getCompany_ID();
@@ -115,7 +111,6 @@ public class StockInZhuanKouActivity extends BaseActivity {
         }
     }
 
-    @Override
     protected void onResume() {
         if (getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
@@ -125,7 +120,6 @@ public class StockInZhuanKouActivity extends BaseActivity {
 
     private void setViewsListener() {
         scanInputEditText.addTextChangedListener(new TextWatcherImpl() {
-            @Override
             protected void onTextChangedSafe(CharSequence text) {
                 if (text != null && text.length() > 7) {
                     parseScanResult(text.toString());
@@ -134,7 +128,6 @@ public class StockInZhuanKouActivity extends BaseActivity {
         });
 
         suggestStockSwitch.setOnClickListener(new View.OnClickListener() {
-            @Override
             public void onClick(View v) {
                 boolean isChecked = suggestStockSwitch.isChecked();
                 ToastUtil.showToastShort(isChecked ? "您已打开建议仓库！" : "您已关闭建议仓库！");
@@ -250,7 +243,6 @@ public class StockInZhuanKouActivity extends BaseActivity {
                             .setLeftText("确定");
 
                     builder.setOnViewClickListener(new OnDialogViewClickListener() {
-                        @Override
                         public void onViewClick(Dialog dialog, View v, int tag) {
                             if (tag == CommAlertDialog.TAG_CLICK_LEFT) {
                                 CommonUtil.doLogout(StockInZhuanKouActivity.this);
@@ -275,7 +267,6 @@ public class StockInZhuanKouActivity extends BaseActivity {
             return;
         }
         boxRecyclerView.post(new Runnable() {
-            @Override
             public void run() {
                 if (isFinishing()) {
                     return;
@@ -286,7 +277,6 @@ public class StockInZhuanKouActivity extends BaseActivity {
     }
 
     @RequiresApi(api = Build.VERSION_CODES.JELLY_BEAN)
-    @Override
     protected void onDestroy() {
         super.onDestroy();
         if (inputDialog != null && inputDialog.isShowing()) {
@@ -294,24 +284,8 @@ public class StockInZhuanKouActivity extends BaseActivity {
         }
     }
 
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        if (item.getItemId() == android.R.id.home) {
-            finish();
-            return true;
-        }
-        return super.onOptionsItemSelected(item);
-    }
 
-    protected void setHomeButton() {
-        android.support.v7.app.ActionBar actionBar = getSupportActionBar();
-        if (actionBar != null) {
-            actionBar.setHomeButtonEnabled(true);
-            actionBar.setDisplayHomeAsUpEnabled(true);
-        }
-    }
 
-    @Override
     protected void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
         IntentResult result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
         if (result != null) {
@@ -326,7 +300,6 @@ public class StockInZhuanKouActivity extends BaseActivity {
     private class GetIsAlarmItemAsyncTask extends AsyncTask<String, Void, Void> {
         WsResult result;
 
-        @Override
         protected Void doInBackground(String... ids) {
             if (ids.length > 0) {
                 int itemID = Integer.parseInt(ids[0]);
@@ -335,7 +308,6 @@ public class StockInZhuanKouActivity extends BaseActivity {
             return null;
         }
 
-        @Override
         protected void onPostExecute(Void aVoid) {
             if (result != null && result.getResult()) {
                 String info = result.getErrorInfo();
@@ -346,7 +318,6 @@ public class StockInZhuanKouActivity extends BaseActivity {
                             .setLeftText("确定");
 
                     builder.setOnViewClickListener(new OnDialogViewClickListener() {
-                        @Override
                         public void onViewClick(Dialog dialog, View v, int tag) {
                             if (tag == CommAlertDialog.TAG_CLICK_LEFT) {
                                 dialog.dismiss();
@@ -363,7 +334,6 @@ public class StockInZhuanKouActivity extends BaseActivity {
         BoxItemEntity scanBoxItemEntity;
         boolean shouldTrackScanCode;
 
-        @Override
         protected Void doInBackground(String... params) {
             BoxItemEntity boxItemEntity;
             if (UserSingleton.get().getUserInfo().getBu_ID() == 149
@@ -395,7 +365,6 @@ public class StockInZhuanKouActivity extends BaseActivity {
             return null;
         }
 
-        @Override
         protected void onPostExecute(Void result) {
             handleCurrentBoxStatus(currentBoxItemEntity);
 
@@ -449,7 +418,6 @@ public class StockInZhuanKouActivity extends BaseActivity {
     private class GetIstAsyncTask extends AsyncTask<String, Void, Void> {
         private IstPlaceEntity istPlaceEntity;
 
-        @Override
         protected Void doInBackground(String... params) {
             istPlaceEntity = WebServiceUtil.op_Check_Commit_IST_Barcode(scanContent);
             if (istPlaceEntity.getResult()) {
@@ -465,7 +433,6 @@ public class StockInZhuanKouActivity extends BaseActivity {
             return null;
         }
 
-        @Override
         protected void onPostExecute(Void result) {
             refreshBoxItemList();
             scanInputEditText.setText("");
@@ -482,7 +449,6 @@ public class StockInZhuanKouActivity extends BaseActivity {
         WsResult wsResult;
         private final List<BoxItemEntity> successList = new ArrayList<>();
 
-        @Override
         protected Void doInBackground(String... params) {
             List<BoxItemEntity> selectList = new ArrayList<>();
             for (int i = 0; i < boxItemEntityList.size(); i++) {
@@ -509,7 +475,6 @@ public class StockInZhuanKouActivity extends BaseActivity {
             return null;
         }
 
-        @Override
         protected void onPostExecute(Void result) {
             if (!successList.isEmpty()) {
                 boxItemEntityList.removeAll(successList);
@@ -523,7 +488,6 @@ public class StockInZhuanKouActivity extends BaseActivity {
             scanCodeList.clear();
         }
 
-        @Override
         protected void onPreExecute() {
             isExecutingWarehouseIn = true;
         }

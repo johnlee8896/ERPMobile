@@ -2,7 +2,6 @@ package com.chinashb.www.mobileerp.commonactivity;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.view.MenuItem;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -18,7 +17,6 @@ public class InputBoxActivity extends BaseActivity {
     Button btnOk;
     Button btnCancel;
 
-    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_input_box_layout);
@@ -38,9 +36,7 @@ public class InputBoxActivity extends BaseActivity {
             }
 
         }
-        setHomeButton();
         btnOk.setOnClickListener(new View.OnClickListener() {
-            @Override
             public void onClick(View v) {
                 String T = etInput.getText().toString();
                 Intent result = new Intent();
@@ -52,7 +48,6 @@ public class InputBoxActivity extends BaseActivity {
         });
 
         btnCancel.setOnClickListener(new View.OnClickListener() {
-            @Override
             public void onClick(View v) {
                 finish();
             }
@@ -67,22 +62,6 @@ public class InputBoxActivity extends BaseActivity {
     }
 
 
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        switch (item.getItemId()) {
-            case android.R.id.home:
-                this.finish(); // back button
-                return true;
-        }
-        return super.onOptionsItemSelected(item);
-    }
 
-    protected void setHomeButton() {
-        android.support.v7.app.ActionBar actionBar = getSupportActionBar();
-        if (actionBar != null) {
-            actionBar.setHomeButtonEnabled(true);
-            actionBar.setDisplayHomeAsUpEnabled(true);
-        }
-    }
 
 }

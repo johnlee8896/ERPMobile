@@ -11,7 +11,6 @@ import android.support.v7.widget.LinearLayoutManager;
 import android.support.v7.widget.RecyclerView;
 import android.util.Log;
 import android.view.GestureDetector;
-import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
@@ -65,7 +64,6 @@ public class SelectItemActivity extends AppCompatActivity {
     ProgressBar pbBackground;
 
 
-    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
@@ -89,7 +87,6 @@ public class SelectItemActivity extends AppCompatActivity {
 
         tvTitle.setText(Title);
 
-        setHomeButton();
 
         AsyncGetLists t = new AsyncGetLists();
         t.execute();
@@ -106,7 +103,6 @@ public class SelectItemActivity extends AppCompatActivity {
         {
             //筛选清单 ObjectLists
             btnFilter.setOnClickListener(new View.OnClickListener(){
-                @Override
                 public void onClick(View view){
                     String Key = txtKey.getText().toString();
 
@@ -137,7 +133,6 @@ public class SelectItemActivity extends AppCompatActivity {
                                             private float mEndY;
                                             private float mStartY;
 
-                                            @Override
                                             public boolean onTouch(View v, MotionEvent event) {
                                                 switch (event.getAction()) {
                                                     case MotionEvent.ACTION_DOWN:
@@ -231,7 +226,6 @@ public class SelectItemActivity extends AppCompatActivity {
         rvSelectList.setAdapter(ObjectAdapter);
 
         ObjectAdapter.setOnItemClickListener(new OnItemClickListener() {
-            @Override
             public void OnItemClick(View view, int position) {
                 if(JList!=null)
                 {
@@ -267,25 +261,8 @@ public class SelectItemActivity extends AppCompatActivity {
     }
 
 
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        switch (item.getItemId()) {
-            case android.R.id.home:
-                this.finish(); // back button
-                return true;
-        }
-        return super.onOptionsItemSelected(item);
-    }
 
-    protected void setHomeButton(){
-        android.support.v7.app.ActionBar actionBar = getSupportActionBar();
-        if(actionBar != null){
-            actionBar.setHomeButtonEnabled(true);
-            actionBar.setDisplayHomeAsUpEnabled(true);
-        }
-    }
 
-    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         IntentResult result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
         if(result != null) {       }
@@ -297,7 +274,6 @@ public class SelectItemActivity extends AppCompatActivity {
 
     private class AsyncGetLists extends AsyncTask<String, Void, Void> {
 
-        @Override
         protected Void doInBackground(String... params) {
 
             if (SQL.isEmpty())
@@ -315,7 +291,6 @@ public class SelectItemActivity extends AppCompatActivity {
         }
 
 
-        @Override
         protected void onPostExecute(Void result) {
             //tv.setText(fahren + "∞ F");
 
@@ -381,18 +356,15 @@ public class SelectItemActivity extends AppCompatActivity {
             return tv;
         }
 
-        @Override
         protected void onPreExecute() {
             pbBackground.setVisibility(View.VISIBLE);
         }
 
-        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
     }
 
-    @Override
     protected void onResume() {
 //设置为竖屏幕
         if(getRequestedOrientation()!= ActivityInfo.SCREEN_ORIENTATION_PORTRAIT )

@@ -6,7 +6,6 @@ import android.os.AsyncTask;
 import android.os.Bundle;
 import android.support.v7.widget.LinearLayoutManager;
 import android.support.v7.widget.RecyclerView;
-import android.view.MenuItem;
 import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
@@ -45,7 +44,6 @@ public class StockQueryPartItemActivity extends BaseActivity {
     private int itemID;
 
 
-    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_stock_query_part_item);
@@ -62,12 +60,10 @@ public class StockQueryPartItemActivity extends BaseActivity {
 
         initData();
 
-        setHomeButton();
         getRemarkByLotID();
 
     }
 
-    @Override
     protected void onResume() {
         //设置为横屏幕
         if (getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
@@ -110,7 +106,6 @@ public class StockQueryPartItemActivity extends BaseActivity {
 //        partItemAdapter = new ItemPartLotInvAdapter(StockQueryPartItemActivity.this, itemLotInvList);
 //        recyclerView.setAdapter(partItemAdapter);
         partItemAdapter.setOnItemClickListener(new OnItemClickListener() {
-                                                   @Override
                                                    public void OnItemClick(View view, int position) {
                                                        if (itemLotInvList != null) {
                                                            EditingLot = itemLotInvList.get(position);
@@ -133,7 +128,6 @@ public class StockQueryPartItemActivity extends BaseActivity {
 
     }
 
-    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
 //        IntentResult result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
 //        if (requestCode == 100 && resultCode == 1) {
@@ -157,15 +151,6 @@ public class StockQueryPartItemActivity extends BaseActivity {
         }
     }
 
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        switch (item.getItemId()) {
-            case android.R.id.home:
-                this.finish(); // back button
-                return true;
-        }
-        return super.onOptionsItemSelected(item);
-    }
 
 //    private class QueryPartInvItemAsyncTask extends AsyncTask<String, Void, Void> {
 //        @Override
@@ -215,18 +200,10 @@ public class StockQueryPartItemActivity extends BaseActivity {
 //
 //    }
 
-    protected void setHomeButton() {
-        android.support.v7.app.ActionBar actionBar = getSupportActionBar();
-        if (actionBar != null) {
-            actionBar.setHomeButtonEnabled(true);
-            actionBar.setDisplayHomeAsUpEnabled(true);
-        }
-    }
 
     private class AsyncUpdateLotDescription extends AsyncTask<String, Void, Void> {
         WsResult ws_result;
 
-        @Override
         protected Void doInBackground(String... params) {
             if (EditingLot != null) {
                 ws_result = WebServiceUtil.op_Commit_Update_Lot_Description(UserSingleton.get().getHRID(), EditingLot.getLotID(), description);
@@ -234,12 +211,10 @@ public class StockQueryPartItemActivity extends BaseActivity {
             return null;
         }
 
-        @Override
         protected void onPreExecute() {
             //pbScan.setVisibility(View.VISIBLE);
         }
 
-        @Override
         protected void onPostExecute(Void result) {
             if (ws_result != null) {
                 if (ws_result.getResult()) {
@@ -250,7 +225,6 @@ public class StockQueryPartItemActivity extends BaseActivity {
             //pbScan.setVisibility(View.INVISIBLE);
         }
 
-        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
@@ -259,7 +233,6 @@ public class StockQueryPartItemActivity extends BaseActivity {
     private class FreezeBoxAsyncTask extends AsyncTask<String, Void, Void> {
         WsResult wsResult;
 
-        @Override
         protected Void doInBackground(String... params) {
 
 //            for (int i = 0; i < boxitemList.size(); i++) {
@@ -274,11 +247,9 @@ public class StockQueryPartItemActivity extends BaseActivity {
             return null;
         }
 
-        @Override
         protected void onPreExecute() {
         }
 
-        @Override
         protected void onPostExecute(Void result) {
 //            boxitemAdapter.notifyDataSetChanged();
 //            mRecyclerView.setAdapter(boxitemAdapter);
@@ -291,7 +262,6 @@ public class StockQueryPartItemActivity extends BaseActivity {
 
         }
 
-        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
@@ -300,7 +270,6 @@ public class StockQueryPartItemActivity extends BaseActivity {
     private class FreezeNotAsyncTask extends AsyncTask<String, Void, Void> {
         WsResult wsResult = null;
 
-        @Override
         protected Void doInBackground(String... params) {
 
 //            for (int i = 0; i < boxitemList.size(); i++) {
@@ -320,11 +289,9 @@ public class StockQueryPartItemActivity extends BaseActivity {
             return null;
         }
 
-        @Override
         protected void onPreExecute() {
         }
 
-        @Override
         protected void onPostExecute(Void result) {
             //tv.setText(fahren + "∞ F");
 //            boxitemAdapter.notifyDataSetChanged();
@@ -337,7 +304,6 @@ public class StockQueryPartItemActivity extends BaseActivity {
             }
         }
 
-        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
@@ -346,13 +312,11 @@ public class StockQueryPartItemActivity extends BaseActivity {
     private class GetFreezeRemarkAsyncTask extends AsyncTask<String, Void, Void> {
         WsResult wsResult;
 
-        @Override
         protected Void doInBackground(String... params) {
             wsResult = WebServiceUtil.op_Get_Freeze_Remark(lotid);
             return null;
         }
 
-        @Override
         protected void onPostExecute(Void result) {
             if (wsResult.getResult()) {
 //                ToastUtil.showToastShort("库存冻结成功！");

@@ -9,7 +9,6 @@ import android.os.Handler;
 import android.os.Message;
 import android.text.Editable;
 import android.text.TextUtils;
-import android.view.MenuItem;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -58,7 +57,6 @@ public class MoveManuProductPalletNotActivity extends BaseActivity implements Vi
     private long lotID = 0;
     private int qty = 0;
     private Handler handler = new Handler() {
-        @Override
         public void handleMessage(Message msg) {
             super.handleMessage(msg);
             if (msg.what == 0) {
@@ -74,7 +72,6 @@ public class MoveManuProductPalletNotActivity extends BaseActivity implements Vi
     };
     private boolean hasScanItem;
 
-    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_stock_move_manu_pallet_not_layout);
@@ -91,7 +88,6 @@ public class MoveManuProductPalletNotActivity extends BaseActivity implements Vi
         boxIDList = new ArrayList<>();
 
         btnAddTray.setOnClickListener(new View.OnClickListener() {
-            @Override
             public void onClick(View view) {
                 new IntentIntegrator(MoveManuProductPalletNotActivity.this).setCaptureActivity(CustomScannerActivity.class).initiateScan();
             }
@@ -99,7 +95,6 @@ public class MoveManuProductPalletNotActivity extends BaseActivity implements Vi
         });
 
         btnScanArea.setOnClickListener(new View.OnClickListener() {
-            @Override
             public void onClick(View view) {
                 if (hasScanItem) {
                     new IntentIntegrator(MoveManuProductPalletNotActivity.this).setCaptureActivity(CustomScannerActivity.class).initiateScan();
@@ -110,14 +105,12 @@ public class MoveManuProductPalletNotActivity extends BaseActivity implements Vi
         });
 
         btnWarehouseMove.setOnClickListener(new View.OnClickListener() {
-            @Override
             public void onClick(View view) {
                 handleMoveStockArea();
             }
         });
 
         inputEditText.addTextChangedListener(new TextWatcherImpl() {
-            @Override
 protected void onTextChangedSafe(CharSequence text) {
                 //                if (text.toString().endsWith("\n")){
                 if (text.toString().length() > 0) {
@@ -129,7 +122,6 @@ protected void onTextChangedSafe(CharSequence text) {
         });
         switchLayout.setOnClickListener(this);
         stockSwitch.setOnClickListener(new View.OnClickListener() {
-            @Override
             public void onClick(View v) {
                 boolean isChecked = stockSwitch.isChecked();
                 if (isChecked) {
@@ -143,7 +135,6 @@ protected void onTextChangedSafe(CharSequence text) {
 
     }
 
-    @Override
     protected void onResume() {
 //设置为屏幕
         if (getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
@@ -171,7 +162,6 @@ protected void onTextChangedSafe(CharSequence text) {
 
 
                     builder.setOnViewClickListener(new OnDialogViewClickListener() {
-                        @Override
                         public void onViewClick(Dialog dialog, View v, int tag) {
                             switch (tag) {
                                 case CommAlertDialog.TAG_CLICK_LEFT:
@@ -256,17 +246,7 @@ protected void onTextChangedSafe(CharSequence text) {
         }
     }
 
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        switch (item.getItemId()) {
-            case android.R.id.home:
-                this.finish(); // back button
-                return true;
-        }
-        return super.onOptionsItemSelected(item);
-    }
 
-    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         IntentResult result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
         if (result != null) {
@@ -282,7 +262,6 @@ protected void onTextChangedSafe(CharSequence text) {
         }
     }
 
-    @Override
     public void onClick(View view) {
         if (view == switchLayout) {
             stockSwitch.performClick();
@@ -299,7 +278,6 @@ protected void onTextChangedSafe(CharSequence text) {
     private class GetIstAsyncTask extends AsyncTask<String, Void, Void> {
         IstPlaceEntity placeEntity;
 
-        @Override
         protected Void doInBackground(String... params) {
             placeEntity = WebServiceUtil.op_Check_Commit_IST_Barcode(scanstring);
             thePlace = placeEntity;
@@ -310,11 +288,9 @@ protected void onTextChangedSafe(CharSequence text) {
             return null;
         }
 
-        @Override
         protected void onPreExecute() {
         }
 
-        @Override
         protected void onPostExecute(Void result) {
             //tv.setText(fahren + "∞ F");
 //            boxitemAdapter = new AdapterMoveBoxItem(MoveManuProductPalletNotActivity.this, boxitemList);
@@ -326,7 +302,6 @@ protected void onTextChangedSafe(CharSequence text) {
 //            boxitemList.clear();
         }
 
-        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
@@ -351,7 +326,6 @@ protected void onTextChangedSafe(CharSequence text) {
 //        }
 
         //参考零件的连续入库
-        @Override
         protected List<WsResult> doInBackground(String... params) {
 //            System.out.println("========================begin op_Product_Pallet_Move boxIDList.size:=" + boxIDList.size() );
 //
@@ -433,11 +407,9 @@ protected void onTextChangedSafe(CharSequence text) {
 
         }
 
-        @Override
         protected void onPreExecute() {
         }
 
-        @Override
         protected void onPostExecute(List<WsResult> resultList) {
 //            if (result != null) {
 //                if (result.getResult()) {
@@ -502,7 +474,6 @@ protected void onTextChangedSafe(CharSequence text) {
             }
         }
 
-        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
@@ -512,14 +483,12 @@ protected void onTextChangedSafe(CharSequence text) {
     private class GetProductMoveSuggestAreaAsyncTask extends AsyncTask<Integer,Void,Void>{
         WsResult ws_result;
 
-        @Override
         protected Void doInBackground(Integer... integers) {
             int boxID = integers[0];
             ws_result = WebServiceUtil.getProductSuggestAreaName(UserSingleton.get().getUserInfo().getBu_ID(),boxID);
             return null;
         }
 
-        @Override
         protected void onPostExecute(Void aVoid) {
             super.onPostExecute(aVoid);
             if (ws_result != null && ws_result.getResult()){

@@ -47,7 +47,6 @@ public class NewStockProductMainActivity extends BaseActivity implements Warehou
     private WarehouseMenuAdapter adapter;
     private boolean permissionLoaded;
 
-    @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_new_stock_product_main_layout);
@@ -55,7 +54,6 @@ public class NewStockProductMainActivity extends BaseActivity implements Warehou
 
         allProductMenuItems.addAll(WarehouseMenuRegistry.getProductMenuItems());
         initRecyclerView();
-        setHomeButton();
         bindHeader();
         applyVisibleMenus(filterMenusByPermission(allProductMenuItems), true);
     }
@@ -86,7 +84,6 @@ public class NewStockProductMainActivity extends BaseActivity implements Warehou
         }
     }
 
-    @Override
     public void onMenuClick(WarehouseMenuItem item) {
         if (item == null) {
             return;
@@ -124,23 +121,7 @@ public class NewStockProductMainActivity extends BaseActivity implements Warehou
         }
     }
 
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        switch (item.getItemId()) {
-            case android.R.id.home:
-                this.finish();
-                return true;
-        }
-        return super.onOptionsItemSelected(item);
-    }
 
-    protected void setHomeButton() {
-        android.support.v7.app.ActionBar actionBar = getSupportActionBar();
-        if (actionBar != null) {
-            actionBar.setHomeButtonEnabled(true);
-            actionBar.setDisplayHomeAsUpEnabled(true);
-        }
-    }
 
     private void showLocalizedToast(String message) {
         Toast.makeText(this, AutoI18nUtil.translate(this, message), Toast.LENGTH_LONG).show();

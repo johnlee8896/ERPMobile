@@ -5,7 +5,6 @@ import android.os.AsyncTask;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.KeyEvent;
-import android.view.MenuItem;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
@@ -47,11 +46,9 @@ public class PendingWarehousePickingActivity extends BaseActivity implements Vie
     private PendingWarehousePickingAdapter adapter;
     private long dataRequestId;
 
-    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_pending_warehouse_picking);
-        setHomeButton();
 
         keywordEditText = findViewById(R.id.et_pending_picking_keyword);
         searchButton = findViewById(R.id.btn_pending_picking_search);
@@ -83,7 +80,6 @@ public class PendingWarehousePickingActivity extends BaseActivity implements Vie
         loadData("");
     }
 
-    @Override
     public void onClick(View v) {
         if (v == searchButton) {
             AppUtil.forceHideInputMethod(this);
@@ -97,22 +93,7 @@ public class PendingWarehousePickingActivity extends BaseActivity implements Vie
         }
     }
 
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        if (item.getItemId() == android.R.id.home) {
-            finish();
-            return true;
-        }
-        return super.onOptionsItemSelected(item);
-    }
 
-    protected void setHomeButton() {
-        android.support.v7.app.ActionBar actionBar = getSupportActionBar();
-        if (actionBar != null) {
-            actionBar.setHomeButtonEnabled(true);
-            actionBar.setDisplayHomeAsUpEnabled(true);
-        }
-    }
 
     private void loadData(String keys) {
         final long requestId = ++dataRequestId;
@@ -147,7 +128,6 @@ public class PendingWarehousePickingActivity extends BaseActivity implements Vie
         startActivityForResult(intent, REQUEST_STOCK_IN);
     }
 
-    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQUEST_STOCK_IN) {
@@ -162,7 +142,6 @@ public class PendingWarehousePickingActivity extends BaseActivity implements Vie
             this.requestId = requestId;
         }
 
-        @Override
         protected PickingLoadResult doInBackground(String... params) {
             String keys = params.length > 0 ? params[0] : "";
             WsResult result = WebServiceUtil.op_Get_Logistics_Pending_Warehouse_Picking_Data(
@@ -191,7 +170,6 @@ public class PendingWarehousePickingActivity extends BaseActivity implements Vie
             }
         }
 
-        @Override
         protected void onPostExecute(PickingLoadResult loadResult) {
             if (requestId != dataRequestId) {
                 return;
