@@ -67,6 +67,7 @@ public class NewStockPartMainActivity extends BaseActivity implements WarehouseM
     private UserInfoEntity userInfo;
     private boolean permissionLoaded;
 
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_new_stock_part_main_layout);
@@ -83,6 +84,7 @@ public class NewStockPartMainActivity extends BaseActivity implements WarehouseM
         applyVisibleMenus(filterMenusByPermission(allPartMenuItems), true);
     }
 
+    @Override
     protected void onResume() {
         if (getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
@@ -129,6 +131,7 @@ public class NewStockPartMainActivity extends BaseActivity implements WarehouseM
             QueryAsyncTask query = new QueryAsyncTask();
             query.execute(sql);
             query.setLoadDataCompleteListener(new OnLoadDataListener() {
+                @Override
                 public void loadComplete(List<JsonObject> jsonObjectList) {
                     if (jsonObjectList != null && jsonObjectList.size() > 0) {
                         HashMap<Integer, String> departmentIDNameMap = new HashMap<>();
@@ -144,6 +147,7 @@ public class NewStockPartMainActivity extends BaseActivity implements WarehouseM
         }
     }
 
+    @Override
     public void onMenuClick(WarehouseMenuItem item) {
         if (item == null) {
             return;

@@ -83,6 +83,7 @@ public class ProductCheckInventoryManuPalletActivity extends BaseActivity {
     private List<Integer> palletIDList;
     private int currentPalletID;
 
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         //todo  这个页面还没有统一
@@ -132,6 +133,7 @@ public class ProductCheckInventoryManuPalletActivity extends BaseActivity {
 
     void setButtonClick() {
         btnSelectCheckFile.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 Intent intent = new Intent(ProductCheckInventoryManuPalletActivity.this, SelectItemActivity.class);
 //                Intent intent = new Intent(ProductCheckInventoryManuPalletActivity.this, CommonSelectItemActivity.class);
@@ -172,6 +174,7 @@ public class ProductCheckInventoryManuPalletActivity extends BaseActivity {
 
 
         btnScanIst.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 if (SelectCI == null) {
                     ToastUtil.showFailureLong("请先选择盘点表");
@@ -186,6 +189,7 @@ public class ProductCheckInventoryManuPalletActivity extends BaseActivity {
 
         btnScanItem.setOnClickListener(new View.OnClickListener() {
 
+            @Override
             public void onClick(View v) {
                 if (thePlace == null) {
                     ToastUtil.showFailureLong("请先扫描托盘所在的仓库单元位置条码");
@@ -200,6 +204,7 @@ public class ProductCheckInventoryManuPalletActivity extends BaseActivity {
 
         btnCommit.setOnClickListener(new View.OnClickListener() {
 
+            @Override
             public void onClick(View v) {
                 if (SelectCI == null) {
                     ToastUtil.showFailureLong("请先选择盘点表");
@@ -219,6 +224,7 @@ public class ProductCheckInventoryManuPalletActivity extends BaseActivity {
         });
 
         btnCal.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 Integer n = 1;
                 if (totalBoxNOEditText.getText().toString().equals("")) {
@@ -246,6 +252,7 @@ public class ProductCheckInventoryManuPalletActivity extends BaseActivity {
         });
 
         inputEditText.addTextChangedListener(new TextWatcherImpl() {
+            @Override
 protected void onTextChangedSafe(CharSequence text) {
                                 if (TextUtils.isEmpty(text.toString())) {
                     return;
@@ -272,36 +279,42 @@ protected void onTextChangedSafe(CharSequence text) {
 
 
         manuLotEditText.addTextChangedListener(new TextWatcherImpl() {
+            @Override
 protected void onTextChangedSafe(CharSequence text) {
                 manuLotNO = text.toString();
             }
         });
 
         realQtyTextView.addTextChangedListener(new TextWatcherImpl() {
+            @Override
 protected void onTextChangedSafe(CharSequence text) {
                                 qty = text.toString();
             }
         });
 
         etRemark.addTextChangedListener(new TextWatcherImpl() {
+            @Override
 protected void onTextChangedSafe(CharSequence text) {
                                 remark = text.toString();
 //                parseScanData(text.toString());
             }
         });
         totalBoxNOEditText.addTextChangedListener(new TextWatcherImpl() {
+            @Override
 protected void onTextChangedSafe(CharSequence text) {
                                 N = text.toString();
 //                parseScanData(text.toString());
             }
         });
         eachBoxQtyEditText.addTextChangedListener(new TextWatcherImpl() {
+            @Override
 protected void onTextChangedSafe(CharSequence text) {
                                 PN = text.toString();
 //                parseScanData(text.toString());
             }
         });
         singleQtyEditText.addTextChangedListener(new TextWatcherImpl() {
+            @Override
 protected void onTextChangedSafe(CharSequence text) {
                                 DQ = text.toString();
 //                parseScanData(text.toString());
@@ -368,6 +381,7 @@ protected void onTextChangedSafe(CharSequence text) {
 
 
 
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         //选择盘点文件
         if (requestCode == 200 && resultCode == 1) {
@@ -475,6 +489,7 @@ protected void onTextChangedSafe(CharSequence text) {
     }
 
     private class GetManuPalletIstAsyncTask extends AsyncTask<String, Void, Void> {
+        @Override
         protected Void doInBackground(String... params) {
             IstPlaceEntity istPlaceEntity = WebServiceUtil.op_Check_Commit_IST_Barcode(scanstring);
             if (istPlaceEntity.getResult()) {
@@ -488,10 +503,12 @@ protected void onTextChangedSafe(CharSequence text) {
             return null;
         }
 
+        @Override
         protected void onPreExecute() {
             //pbScan.setVisibility(View.VISIBLE);
         }
 
+        @Override
         protected void onPostExecute(Void result) {
 
             if (thePlace != null) {
@@ -506,6 +523,7 @@ protected void onTextChangedSafe(CharSequence text) {
             //pbScan.setVisibility(View.INVISIBLE);
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
@@ -515,6 +533,7 @@ protected void onTextChangedSafe(CharSequence text) {
     private class CommitStockResultAsyncTask extends AsyncTask<String, Void, Void> {
         WsResult ws_result;
 
+        @Override
 
         protected Void doInBackground(String... params) {
             if (fromSelfProduct) {
@@ -530,6 +549,7 @@ protected void onTextChangedSafe(CharSequence text) {
             return null;
         }
 
+        @Override
         protected void onPostExecute(Void result) {
             if (ws_result != null && ws_result.getResult()) {
                 CommonUtil.ShowToast(ProductCheckInventoryManuPalletActivity.this,
@@ -559,6 +579,7 @@ protected void onTextChangedSafe(CharSequence text) {
 
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
@@ -566,11 +587,13 @@ protected void onTextChangedSafe(CharSequence text) {
 
     private class GetManuPalletERPIstNameByBoxIDAsyncTask extends AsyncTask<Void, Void, Void>{
         WsResult wsResult;
+        @Override
         protected Void doInBackground(Void... voids) {
             wsResult = WebServiceUtil.getManuPalletProductIstNameByPalletID(currentPalletID);
             return null;
         }
 
+        @Override
         protected void onPostExecute(Void aVoid) {
             super.onPostExecute(aVoid);
             if (wsResult != null && wsResult.getResult()){

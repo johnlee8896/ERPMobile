@@ -44,6 +44,7 @@ public class ItemUsageLineQueryActivity extends BaseActivity implements View.OnC
     private ItemUsageLineQueryAdapter adapter;
     private long requestId;
 
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_item_usage_line_query);
@@ -68,6 +69,7 @@ public class ItemUsageLineQueryActivity extends BaseActivity implements View.OnC
         });
     }
 
+    @Override
     protected void onResume() {
         if (getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
@@ -76,6 +78,7 @@ public class ItemUsageLineQueryActivity extends BaseActivity implements View.OnC
         AppUtil.forceHideInputMethod(this);
     }
 
+    @Override
     public void onClick(View v) {
         if (v == searchButton) {
             search();
@@ -128,6 +131,7 @@ public class ItemUsageLineQueryActivity extends BaseActivity implements View.OnC
             this.currentRequestId = currentRequestId;
         }
 
+        @Override
         protected QueryResult doInBackground(Long... params) {
             long itemId = params.length > 0 ? params[0] : 0L;
             int buId = UserSingleton.get().getUserInfo().getBu_ID();
@@ -173,6 +177,7 @@ public class ItemUsageLineQueryActivity extends BaseActivity implements View.OnC
             }
         }
 
+        @Override
         protected void onPostExecute(QueryResult result) {
             if (currentRequestId != requestId) {
                 return;

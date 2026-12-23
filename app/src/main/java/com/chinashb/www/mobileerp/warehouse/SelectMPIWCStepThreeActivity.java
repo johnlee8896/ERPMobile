@@ -73,6 +73,7 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
     private List<MpiWcBean> originalBUDataList;
 
 
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_select_mpi_wc_step3_layout);
@@ -117,9 +118,12 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
             actionExistedPlans();
         }
 
+    }
+
     protected void initActionDailyPlan() {
         showPlan();
         preDayButton.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View view) {
                 showdate = CommonUtil.DateAdd(showdate, -1);
                 showPlan();
@@ -127,6 +131,7 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
         });
 
         preSevenButton.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View view) {
                 showdate = CommonUtil.DateAdd(showdate, -7);
                 showPlan();
@@ -134,6 +139,7 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
         });
 
         nextDayButton.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View view) {
                 showdate = CommonUtil.DateAdd(showdate, 1);
                 showPlan();
@@ -141,6 +147,7 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
         });
 
         nextSevenButton.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View view) {
                 showdate = CommonUtil.DateAdd(showdate, 7);
                 showPlan();
@@ -150,15 +157,19 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
         if (searchTextView != null) {
             //筛选清单 originalBUDataList
             searchTextView.setOnClickListener(new View.OnClickListener() {
+                @Override
                 public void onClick(View view) {
                     if (searchTextView.getText().equals("取消")) {
                         finish();
                     } else {
                         doSearchAction(searchEditText.getText().toString());
+                    }
+                }
             });
         }
 
         searchEditText.addTextChangedListener(new TextWatcherImpl() {
+            @Override
             protected void onTextChangedSafe(CharSequence s) {
                 clearImageView.setVisibility(s.length() > 0 ? View.VISIBLE : View.GONE);
                 searchTextView.setText(s.length() > 0 ? "搜索" : "取消");
@@ -171,12 +182,19 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
                     selectMWRecyclerView.setAdapter(adapter);
 
                     adapter.setOnItemClickListener(new OnItemClickListener() {
+                                                       @Override
                                                        public void OnItemClick(View view, int position) {
                                                            //Toast.makeText(SelectMPIWCStepTwoActivity.this,position+"",Toast.LENGTH_LONG).show();
                                                            if (adapter.getDataList() != null) {
                                                                selectMpiWcBean = adapter.getDataList().get(position);
+                                                               finishWithPlan(selectMpiWcBean);
+                                                           }
+                                                       }
+                                                   }
                     );
 
+                }
+            }
         });
         clearImageView.setOnClickListener(v -> {
             searchEditText.setText("");
@@ -187,14 +205,20 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
             selectMWRecyclerView.setAdapter(adapter);
 
             adapter.setOnItemClickListener(new OnItemClickListener() {
+                                               @Override
                                                public void OnItemClick(View view, int position) {
                                                    //Toast.makeText(SelectMPIWCStepTwoActivity.this,position+"",Toast.LENGTH_LONG).show();
                                                    if (adapter.getDataList() != null) {
                                                        selectMpiWcBean = adapter.getDataList().get(position);
+                                                       finishWithPlan(selectMpiWcBean);
+                                                   }
+                                               }
+                                           }
             );
         });
 
         searchEditText.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override
             public boolean onEditorAction(TextView textView, int actionId, KeyEvent keyEvent) {
                 if (actionId == EditorInfo.IME_ACTION_SEARCH) {
                     String input = searchEditText.getText().toString();
@@ -233,10 +257,15 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
             selectMWRecyclerView.setAdapter(adapter);
 //            adapter.getDataList()
             adapter.setOnItemClickListener(new OnItemClickListener() {
+                                               @Override
                                                public void OnItemClick(View view, int position) {
                                                    //Toast.makeText(SelectMPIWCStepTwoActivity.this,position+"",Toast.LENGTH_LONG).show();
                                                    if (adapter.getDataList() != null) {
                                                        selectMpiWcBean = adapter.getDataList().get(position);
+                                                       finishWithPlan(selectMpiWcBean);
+                                                   }
+                                               }
+                                           }
             );
         } else {
             //todo
@@ -247,11 +276,18 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
             selectMWRecyclerView.setAdapter(adapter);
 
             adapter.setOnItemClickListener(new OnItemClickListener() {
+                                               @Override
                                                public void OnItemClick(View view, int position) {
                                                    //Toast.makeText(SelectMPIWCStepTwoActivity.this,position+"",Toast.LENGTH_LONG).show();
                                                    if (adapter.getDataList() != null) {
                                                        selectMpiWcBean = adapter.getDataList().get(position);
+                                                       finishWithPlan(selectMpiWcBean);
+                                                   }
+                                               }
+                                           }
             );
+        }
+    }
 
     protected List<MpiWcBean> getFilterList(String keyWord) {
         if (originalBUDataList != null) {
@@ -269,6 +305,12 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
                         //2024-12-11 john 处理 buItemBean.getMwName()为空报错的情况加上空值判断
                         if ((buItemBean != null) && (buItemBean.getMwName() != null) && (buItemBean.getMwName().contains(keyWord))) {
                             tempList.add(buItemBean);
+                        }
+                    }
+                    return tempList;
+                }
+            }
+        }
         return null;
     }
 
@@ -287,6 +329,7 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
         finish();
     }
 
+    @Override
     protected void onDestroy() {
         pickerDestroyed = true;
         super.onDestroy();
@@ -365,7 +408,10 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
         }else{
             GetMWAsyncTask t = new GetMWAsyncTask(version);
             t.execute();
+        }
+    }
 
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         IntentResult result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
         if (result != null) {
@@ -378,6 +424,8 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
         } else {
             // This is important, otherwise the result will not be passed to the fragment
             super.onActivityResult(requestCode, resultCode, data);
+        }
+    }
 
     private class GetMWAsyncTask extends AsyncTask<String, Void, List<MpiWcBean>> {
         private final int version;
@@ -388,6 +436,7 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
             this.version = version;
         }
 
+        @Override
         protected List<MpiWcBean> doInBackground(String... params) {
             //2025-04-13 john 添加item_id，为辅料赋值
 //            String sql = "Select M.Item_ID,M.MPIWC_ID,dbo.get_mw_plan_show_name(mpiwc_ID) As MwName,dbo.get_mw_plan_show_name_html(mpiwc_ID) As HtmlMwName, M.MPI_Remark " +
@@ -414,6 +463,7 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
             return null;
         }
 
+        @Override
         protected void onPostExecute(List<MpiWcBean> result) {
             if (version != planQueryVersion || isFinishing() || pickerDestroyed) { return; }
             mpiWcBeanList = result == null ? new ArrayList<>() : result;
@@ -422,11 +472,15 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
             if (result == null) { ToastUtil.showToastShort("生产计划查询失败"); }
         }
 
+        @Override
         protected void onPreExecute() {
             pbScan.setVisibility(View.VISIBLE);
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
+        }
+    }
 
     protected void showMpiList(Boolean showdeletebutton) {
         //绑定到不同的计划列表
@@ -441,6 +495,8 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
                 if (StaticVariableUtils.selectMpiWcBeanList != null) {
                     selectMpiWcBean = StaticVariableUtils.selectMpiWcBeanList.get(position);
                     finishWithPlan(selectMpiWcBean);
+                }
+            }
             );
         } else {
             adapter = new Mpi_WcAdapter(SelectMPIWCStepThreeActivity.this, mpiWcBeanList);
@@ -449,12 +505,20 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
             selectMWRecyclerView.setAdapter(adapter);
             originalBUDataList = mpiWcBeanList;
             adapter.setOnItemClickListener(new OnItemClickListener() {
+                                               @Override
                                                public void OnItemClick(View view, int position) {
                                                    //Toast.makeText(SelectMPIWCStepTwoActivity.this,position+"",Toast.LENGTH_LONG).show();
                                                    if (mpiWcBeanList != null) {
                                                        selectMpiWcBean = mpiWcBeanList.get(position);
+                                                       finishWithPlan(selectMpiWcBean);
+                                                   }
+                                               }
+                                           }
             );
+        }
+    }
 
+    @Override
     protected void onResume() {
         //设置为竖屏幕
         if (getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
@@ -483,6 +547,10 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
                 }.getType());
                 if (commonDataList != null && commonDataList.size() > 0) {
                     if (commonDataList.get(0) instanceof OptionMPBoxISSBean) {
+                      bu_option_mp_bom = commonDataList.get(0).optionMPBoM;
+                    }
+                }
+            }
             return null;
         }
 
@@ -491,6 +559,8 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
             if (version != planQueryVersion || isFinishing() || pickerDestroyed) { return; }
             GetMWAsyncTask t = new GetMWAsyncTask(version);
             t.execute();
+        }
+    }
 
     /**
      * 该车间是否有可投料的开关
@@ -504,5 +574,7 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
 
         public void setOptionMPBoM(boolean optionMPBoM) {
             this.optionMPBoM = optionMPBoM;
+        }
+    }
 
 }

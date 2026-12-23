@@ -76,6 +76,7 @@ public class CommonSelectItemActivity extends BaseActivity {
 
     private int fromValue;
 
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
@@ -112,6 +113,7 @@ public class CommonSelectItemActivity extends BaseActivity {
         if (searchTextView != null) {
             //筛选清单 originalBUDataList
             searchTextView.setOnClickListener(new View.OnClickListener() {
+                @Override
                 public void onClick(View view) {
                     if (searchTextView.getText().equals("取消")) {
                         finish();
@@ -124,6 +126,7 @@ public class CommonSelectItemActivity extends BaseActivity {
         }
 
         searchEditText.addTextChangedListener(new TextWatcherImpl() {
+            @Override
             protected void onTextChangedSafe(CharSequence s) {
                 clearImageView.setVisibility(s.length() > 0 ? View.VISIBLE : View.GONE);
                 searchTextView.setText(s.length() > 0 ? "搜索" : "取消");
@@ -139,6 +142,7 @@ public class CommonSelectItemActivity extends BaseActivity {
         });
 
         searchEditText.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override
             public boolean onEditorAction(TextView textView, int actionId, KeyEvent keyEvent) {
                 if (actionId == EditorInfo.IME_ACTION_SEARCH) {
                     String input = searchEditText.getText().toString();
@@ -381,6 +385,7 @@ public class CommonSelectItemActivity extends BaseActivity {
 
 
 
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         IntentResult result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
         if (result != null) {
@@ -390,6 +395,7 @@ public class CommonSelectItemActivity extends BaseActivity {
         }
     }
 
+    @Override
     protected void onResume() {
 //设置为竖屏幕
         if (getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
@@ -410,6 +416,7 @@ public class CommonSelectItemActivity extends BaseActivity {
 
     private class GetListAsyncTask extends AsyncTask<String, Void, List<?>> {
 
+        @Override
         protected List<?> doInBackground(String... params) {
             if (SQL.isEmpty()) {
                 return null;
@@ -484,6 +491,7 @@ public class CommonSelectItemActivity extends BaseActivity {
             return null;
         }
 
+        @Override
         protected void onPreExecute() {
             if (progressDialog == null) {
                 progressDialog = new CommProgressDialog.Builder(CommonSelectItemActivity.this)
@@ -492,6 +500,7 @@ public class CommonSelectItemActivity extends BaseActivity {
             progressDialog.show();
         }
 
+        @Override
         protected void onPostExecute(List<?> resultList) {
             if (progressDialog != null && progressDialog.isShowing()) {
                 progressDialog.dismiss();
@@ -520,6 +529,7 @@ public class CommonSelectItemActivity extends BaseActivity {
 
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
 

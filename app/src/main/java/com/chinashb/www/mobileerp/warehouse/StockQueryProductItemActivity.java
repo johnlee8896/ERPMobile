@@ -54,6 +54,7 @@ public class StockQueryProductItemActivity extends BaseActivity implements View.
     private Button packButton, unPackButton;
     private boolean isUnPack = false;
 
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 //        setContentView(R.layout.activity_stock_query_part_item);
@@ -94,6 +95,7 @@ public class StockQueryProductItemActivity extends BaseActivity implements View.
 
     }
 
+    @Override
     protected void onResume() {
 //设置为横屏幕
         if (getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
@@ -108,6 +110,7 @@ public class StockQueryProductItemActivity extends BaseActivity implements View.
         asyncQueryPartInvItem.execute();
     }
 
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         IntentResult result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
         if (requestCode == 100 && resultCode == 1) {
@@ -128,6 +131,7 @@ public class StockQueryProductItemActivity extends BaseActivity implements View.
     }
 
 
+    @Override
     public void onClick(View view) {
         if (view == packButton) {
             isUnPack = false;
@@ -146,6 +150,7 @@ public class StockQueryProductItemActivity extends BaseActivity implements View.
 
     private class AsyncQueryProductInvItem extends AsyncTask<String, Void, Void> {
         private CommProgressDialog progressDialog;
+        @Override
         protected Void doInBackground(String... params) {
             String sql = "select ";
 //            String js = WebServiceUtil.getQueryPartInvItem(user.getBu_ID(), selected_item.getItem_ID());
@@ -163,6 +168,7 @@ public class StockQueryProductItemActivity extends BaseActivity implements View.
             return null;
         }
 
+        @Override
         protected void onPreExecute() {
             //pbScan.setVisibility(View.VISIBLE);
             progressDialog = new CommProgressDialog.Builder(StockQueryProductItemActivity.this)
@@ -170,6 +176,7 @@ public class StockQueryProductItemActivity extends BaseActivity implements View.
             progressDialog.show();
         }
 
+        @Override
         protected void onPostExecute(Void result) {
             //tv.setText(fahren + "∞ F");
 
@@ -219,6 +226,7 @@ public class StockQueryProductItemActivity extends BaseActivity implements View.
             //pbScan.setVisibility(View.INVISIBLE);
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
@@ -227,6 +235,7 @@ public class StockQueryProductItemActivity extends BaseActivity implements View.
     private class AsyncUpdateLotDescription extends AsyncTask<String, Void, Void> {
         WsResult ws_result;
 
+        @Override
         protected Void doInBackground(String... params) {
 
             if (selectInnerItem != null) {
@@ -235,10 +244,12 @@ public class StockQueryProductItemActivity extends BaseActivity implements View.
             return null;
         }
 
+        @Override
         protected void onPreExecute() {
             //pbScan.setVisibility(View.VISIBLE);
         }
 
+        @Override
         protected void onPostExecute(Void result) {
 
             if (ws_result != null) {
@@ -253,6 +264,7 @@ public class StockQueryProductItemActivity extends BaseActivity implements View.
             //pbScan.setVisibility(View.INVISIBLE);
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
 

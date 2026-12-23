@@ -43,6 +43,7 @@ public class SelectMPIWCStepOneActivity extends BaseActivity {
         return new Gson().fromJson(result.getErrorInfo(), new TypeToken<List<s_WCList>>() {}.getType());
     }
 
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_select_mpi_wc_step1);
@@ -53,6 +54,7 @@ public class SelectMPIWCStepOneActivity extends BaseActivity {
 
 
 
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         IntentResult result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
         if (requestCode == 100 && resultCode == 1) {
@@ -82,6 +84,7 @@ public class SelectMPIWCStepOneActivity extends BaseActivity {
         MpiWcBean scanresult;
         List<PlanInnerDetailEntity> li;
 
+        @Override
         protected Void doInBackground(String... params) {
             wcLists = loadLineGroups(UserSingleton.get().getUserInfo().getBu_ID());
 
@@ -89,6 +92,7 @@ public class SelectMPIWCStepOneActivity extends BaseActivity {
         }
 
 
+        @Override
         protected void onPostExecute(Void result) {
             //tv.setText(fahren + "∞ F");
             wclAdapter = new WCListAdapter(SelectMPIWCStepOneActivity.this, wcLists);
@@ -96,6 +100,7 @@ public class SelectMPIWCStepOneActivity extends BaseActivity {
             selectWCListRecyclerView.setAdapter(wclAdapter);
 
             wclAdapter.setOnItemClickListener(new OnItemClickListener() {
+                @Override
                 public void OnItemClick(View view, int position) {
                     s_WCList wcEntity = wcLists.get(position);
                     //存下来,重选了wcs_list, 需要清除已选生产线
@@ -121,15 +126,18 @@ public class SelectMPIWCStepOneActivity extends BaseActivity {
             startActivityForResult(intent, 100);
         }
 
+        @Override
         protected void onPreExecute() {
             //pbScan.setVisibility(View.VISIBLE);
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
     }
 
+    @Override
     protected void onResume() {
 //设置为竖屏幕
         if (getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {

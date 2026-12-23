@@ -68,6 +68,7 @@ public class StockFreezeActivity extends BaseActivity {
         }
     };
 
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_stock_freeze_layout);
@@ -90,6 +91,7 @@ public class StockFreezeActivity extends BaseActivity {
 
 
         btnAddTray.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View view) {
 
                 if (boxitemList.size() < 10) {
@@ -113,6 +115,7 @@ public class StockFreezeActivity extends BaseActivity {
         });
 
         btnFreezeBox.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View view) {
 
                 if (boxitemList.size() > 0) {
@@ -127,6 +130,7 @@ public class StockFreezeActivity extends BaseActivity {
 
 
         btnFreezeNot.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View view) {
 
                 if (boxitemList.size() > 0) {
@@ -176,6 +180,7 @@ public class StockFreezeActivity extends BaseActivity {
 
 
 
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         IntentResult result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
         if (result != null) {
@@ -194,6 +199,7 @@ public class StockFreezeActivity extends BaseActivity {
     private class AsyncGetBox extends AsyncTask<String, Void, Void> {
         BoxItemEntity scanresult;
 
+        @Override
         protected Void doInBackground(String... params) {
 
             BoxItemEntity bi = WebServiceUtil.op_Check_Commit_Freeze_Item_Barcode(scanstring);
@@ -231,6 +237,7 @@ public class StockFreezeActivity extends BaseActivity {
         }
 
 
+        @Override
         protected void onPostExecute(Void result) {
             //tv.setText(fahren + "∞ F");
 
@@ -255,6 +262,7 @@ public class StockFreezeActivity extends BaseActivity {
 
     private class AsyncExeFreezeBox extends AsyncTask<String, Void, Void> {
         WsResult wsResult;
+        @Override
         protected Void doInBackground(String... params) {
 
             for (int i = 0; i < boxitemList.size(); i++) {
@@ -269,6 +277,7 @@ public class StockFreezeActivity extends BaseActivity {
             return null;
         }
 
+        @Override
         protected void onPostExecute(Void result) {
             if (wsResult != null ){
                 if (wsResult.getResult()){
@@ -294,6 +303,7 @@ public class StockFreezeActivity extends BaseActivity {
 
     private class AsyncExeFreezeNot extends AsyncTask<String, Void, Void> {
         WsResult wsResult;
+        @Override
         protected Void doInBackground(String... params) {
 
             for (int i = 0; i < boxitemList.size(); i++) {
@@ -308,6 +318,7 @@ public class StockFreezeActivity extends BaseActivity {
             return null;
         }
 
+        @Override
         protected void onPostExecute(Void result) {
 
             if (wsResult != null ){

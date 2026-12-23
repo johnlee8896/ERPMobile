@@ -56,6 +56,7 @@ public class SelectMPIWCStepTwoActivity extends BaseActivity {
         return new Gson().fromJson(result.getErrorInfo(), new TypeToken<List<WorkCenter>>() {}.getType());
     }
 
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_select_mpi_wc_step2);
@@ -77,6 +78,7 @@ public class SelectMPIWCStepTwoActivity extends BaseActivity {
 
 
 
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         IntentResult result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
         if (requestCode == 100 && resultCode == 1) {
@@ -107,18 +109,21 @@ public class SelectMPIWCStepTwoActivity extends BaseActivity {
     private class GetWCAsyncTask extends AsyncTask<String, Void, Void> {
         MpiWcBean mpiWcBean;
         List<PlanInnerDetailEntity> li;
+        @Override
         protected Void doInBackground(String... params) {
 
             workCenterList = loadWorkCenters(selectedWCEntity.getLID());
             return null;
         }
 
+        @Override
         protected void onPostExecute(Void result) {
             //tv.setText(fahren + "∞ F");
             wcAdapter = new WorkCenterAdapter(SelectMPIWCStepTwoActivity.this, workCenterList);
             recyclerView.setLayoutManager(new LinearLayoutManager(SelectMPIWCStepTwoActivity.this));
             recyclerView.setAdapter(wcAdapter);
             wcAdapter.setOnItemClickListener(new OnItemClickListener() {
+                @Override
                 public void OnItemClick(View view, int position) {
                     //Toast.makeText(SelectMPIWCStepTwoActivity.this,position+"",Toast.LENGTH_LONG).show();
                     if (workCenterList != null) {
@@ -144,15 +149,18 @@ public class SelectMPIWCStepTwoActivity extends BaseActivity {
             startActivityForResult(intent, 100);
         }
 
+        @Override
         protected void onPreExecute() {
             //pbScan.setVisibility(View.VISIBLE);
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
     }
 
+    @Override
     protected void onResume() {
 //设置为竖屏幕
         if (getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {

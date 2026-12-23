@@ -46,6 +46,7 @@ public class PendingWarehousePickingActivity extends BaseActivity implements Vie
     private PendingWarehousePickingAdapter adapter;
     private long dataRequestId;
 
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_pending_warehouse_picking);
@@ -80,6 +81,7 @@ public class PendingWarehousePickingActivity extends BaseActivity implements Vie
         loadData("");
     }
 
+    @Override
     public void onClick(View v) {
         if (v == searchButton) {
             AppUtil.forceHideInputMethod(this);
@@ -128,6 +130,7 @@ public class PendingWarehousePickingActivity extends BaseActivity implements Vie
         startActivityForResult(intent, REQUEST_STOCK_IN);
     }
 
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQUEST_STOCK_IN) {
@@ -142,6 +145,7 @@ public class PendingWarehousePickingActivity extends BaseActivity implements Vie
             this.requestId = requestId;
         }
 
+        @Override
         protected PickingLoadResult doInBackground(String... params) {
             String keys = params.length > 0 ? params[0] : "";
             WsResult result = WebServiceUtil.op_Get_Logistics_Pending_Warehouse_Picking_Data(
@@ -170,6 +174,7 @@ public class PendingWarehousePickingActivity extends BaseActivity implements Vie
             }
         }
 
+        @Override
         protected void onPostExecute(PickingLoadResult loadResult) {
             if (requestId != dataRequestId) {
                 return;

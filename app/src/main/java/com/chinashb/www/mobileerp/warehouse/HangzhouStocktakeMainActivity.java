@@ -2,10 +2,12 @@ package com.chinashb.www.mobileerp.warehouse;
 
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.app.ProgressDialog;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.AsyncTask;
 import android.support.annotation.Nullable;
 import android.view.Gravity;
 import android.view.View;
@@ -15,8 +17,16 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.chinashb.www.mobileerp.BaseActivity;
+import com.chinashb.www.mobileerp.basicobject.WsResult;
+import com.chinashb.www.mobileerp.funs.WebServiceUtil;
 import com.chinashb.www.mobileerp.singleton.UserSingleton;
 import com.chinashb.www.mobileerp.utils.ToastUtil;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * codex by john 2026-12-15 - 杭州胜华波无纸化盘点 Android 首期工作台。
@@ -34,6 +44,9 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
     private static final int COLOR_INK = Color.rgb(25, 44, 65);
     private static final int COLOR_MUTED = Color.rgb(91, 108, 126);
     private static final int COLOR_LINE = Color.rgb(219, 227, 237);
+    private LinearLayout taskContainer;
+    private TextView taskStatusView;
+    private MyTasksAsyncTask myTasksAsyncTask;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -62,6 +75,17 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
         content.addView(sectionTitle("当前人员与范围"));
         content.addView(infoPanel("操作人", UserSingleton.get().getHRName()));
         content.addView(infoPanel("BU", STOCKTAKE_BU_ID + "  杭州胜华波"));
+
+        content.addView(sectionTitle("我的盘点任务"));
+        taskStatusView = new TextView(this);
+        taskStatusView.setTextColor(COLOR_MUTED);
+        taskStatusView.setTextSize(14);
+        taskStatusView.setPadding(0, 0, 0, dip(6));
+        content.addView(taskStatusView);
+
+        taskContainer = new LinearLayout(this);
+        taskContainer.setOrientation(LinearLayout.VERTICAL);
+        content.addView(taskContainer);
 
         content.addView(sectionTitle("盘点对象"));
 
@@ -93,6 +117,8 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
         }));
 
         setContentView(root);
+
+        loadMyTasks();
     }
 
     private View buildTopBar() {
@@ -121,8 +147,16 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
         title.setGravity(Gravity.CENTER);
         topBar.addView(title, new LinearLayout.LayoutParams(0, dip(52), 1f));
 
-        View rightSpacer = new View(this);
-        topBar.addView(rightSpacer, new LinearLayout.LayoutParams(dip(64), dip(52)));
+        Button refreshButton = new Button(this);
+        refreshButton.setText("刷新");
+        refreshButton.setAllCaps(false);
+        refreshButton.setTextColor(Color.WHITE);
+        refreshButton.setBackgroundColor(Color.TRANSPARENT);
+        refreshButton.setMinWidth(0);
+        refreshButton.setMinHeight(0);
+        refreshButton.setPadding(dip(12), 0, dip(12), 0);
+        refreshButton.setOnClickListener(v -> loadMyTasks());
+        topBar.addView(refreshButton, new LinearLayout.LayoutParams(dip(64), dip(52)));
         return topBar;
     }
 
@@ -223,10 +257,203 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
         return view;
     }
 
+    private void loadMyTasks() {
+        if (myTasksAsyncTask != null
+                && myTasksAsyncTask.getStatus() == AsyncTask.Status.RUNNING) {
+            return;
+        }
+        if (taskStatusView != null) {
+            taskStatusView.setText("正在加载我的盘点任务...");
+        }
+        if (taskContainer != null) {
+            taskContainer.removeAllViews();
+        }
+        myTasksAsyncTask = new MyTasksAsyncTask();
+        myTasksAsyncTask.execute();
+    }
+
+    private void showMyTasks(String info) {
+        List<JSONObject> tasks = parseTasks(info);
+        if (taskContainer == null) {
+            return;
+        }
+        taskContainer.removeAllViews();
+        if (tasks.isEmpty()) {
+            if (taskStatusView != null) {
+                taskStatusView.setText("当前没有待处理的盘点任务");
+            }
+            taskContainer.addView(modeButton(
+                    "暂无任务",
+                    "请确认网页端已完成派工，或点击右上角刷新",
+                    false,
+                    v -> ToastUtil.showFailureShort("当前没有可进入的盘点任务")));
+            return;
+        }
+        if (taskStatusView != null) {
+            taskStatusView.setText("共 " + tasks.size() + " 个任务");
+        }
+        for (JSONObject task : tasks) {
+            taskContainer.addView(buildTaskCard(task));
+        }
+    }
+
+    private List<JSONObject> parseTasks(String info) {
+        List<JSONObject> tasks = new ArrayList<>();
+        if (info == null || info.trim().isEmpty()) {
+            return tasks;
+        }
+        try {
+            String value = info.trim();
+            if (value.startsWith("[")) {
+                JSONArray array = new JSONArray(value);
+                for (int i = 0; i < array.length(); i++) {
+                    JSONObject task = array.optJSONObject(i);
+                    if (task != null) {
+                        tasks.add(task);
+                    }
+                }
+                return tasks;
+            }
+
+            JSONObject root = new JSONObject(value);
+            JSONArray array = root.optJSONArray("Tasks");
+            if (array == null) {
+                array = root.optJSONArray("Data");
+            }
+            if (array != null) {
+                for (int i = 0; i < array.length(); i++) {
+                    JSONObject task = array.optJSONObject(i);
+                    if (task != null) {
+                        tasks.add(task);
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return tasks;
+    }
+
+    private View buildTaskCard(final JSONObject task) {
+        String taskId = firstValue(task, "Task_ID", "TaskId", "ID");
+        String planId = firstValue(task, "Plan_ID", "PlanId");
+        String warehouseName = firstValue(task, "WarehouseName", "Warehouse_Name", "Warehouse");
+        String areaName = firstValue(task, "Area", "AreaName", "LocationName");
+        String role = firstValue(task, "Role", "TaskRole");
+        String visibility = firstValue(task, "Visibility", "CountVisibility");
+        String status = firstValue(task, "Status", "TaskStatus");
+
+        String title = "任务 " + taskId;
+        StringBuilder subtitle = new StringBuilder();
+        appendTaskLine(subtitle, "方案", planId);
+        appendTaskLine(subtitle, "仓库", warehouseName);
+        appendTaskLine(subtitle, "责任区", areaName);
+        appendTaskLine(subtitle, "角色", formatRole(role));
+        appendTaskLine(subtitle, "模式", formatVisibility(visibility));
+        appendTaskLine(subtitle, "状态", status);
+
+        return modeButton(title, subtitle.toString(), true, v -> openTask(task));
+    }
+
+    private void openTask(JSONObject task) {
+        String objectType = firstValue(task, "Object", "TaskType", "StocktakeObject");
+        if ("LINE".equalsIgnoreCase(objectType) || "K3_ONLY".equalsIgnoreCase(objectType)) {
+            ToastUtil.showFailureShort("线边仓任务尚未接入，请等待金蝶代理接口");
+            return;
+        }
+        if ("WIP".equalsIgnoreCase(objectType) || "WIP_PRODUCT".equalsIgnoreCase(objectType)) {
+            ToastUtil.showFailureShort("在产品任务尚未接入，请等待 WipSave 接口");
+            return;
+        }
+        Intent intent = new Intent(this, StockCheckPartInvCommonNewActivity.class);
+        intent.putExtra("Hangzhou_Mode", true);
+        intent.putExtra("Hangzhou_Task_ID", firstValue(task, "Task_ID", "TaskId", "ID"));
+        intent.putExtra("Hangzhou_Plan_ID", firstValue(task, "Plan_ID", "PlanId"));
+        startActivity(intent);
+    }
+
+    private void appendTaskLine(StringBuilder builder, String label, String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return;
+        }
+        if (builder.length() > 0) {
+            builder.append("\n");
+        }
+        builder.append(label).append("：").append(value.trim());
+    }
+
+    private String formatRole(String role) {
+        if ("REVIEW".equalsIgnoreCase(role) || "1".equals(role)) {
+            return "复核";
+        }
+        return "初盘";
+    }
+
+    private String formatVisibility(String visibility) {
+        if ("BLIND".equalsIgnoreCase(visibility) || "1".equals(visibility)) {
+            return "暗盘";
+        }
+        return "明盘";
+    }
+
+    private String firstValue(JSONObject object, String... names) {
+        if (object == null) {
+            return "";
+        }
+        for (String name : names) {
+            String value = object.optString(name, "");
+            if (!value.trim().isEmpty()) {
+                return value.trim();
+            }
+        }
+        return "";
+    }
+
     private void openMaterialWarehouseCount() {
         Intent intent = new Intent(this, StockCheckPartInvCommonNewActivity.class);
         intent.putExtra("Hangzhou_Mode", true);
         startActivity(intent);
+    }
+
+    private class MyTasksAsyncTask extends AsyncTask<Void, Void, WsResult> {
+        private ProgressDialog progressDialog;
+
+        @Override
+        protected void onPreExecute() {
+            super.onPreExecute();
+            progressDialog = new ProgressDialog(HangzhouStocktakeMainActivity.this);
+            progressDialog.setMessage("正在加载我的盘点任务...");
+            progressDialog.setCancelable(false);
+            progressDialog.show();
+        }
+
+        @Override
+        protected WsResult doInBackground(Void... params) {
+            try {
+                JSONObject json = new JSONObject();
+                json.put("Page", 1);
+                json.put("Status", "OPEN");
+                return WebServiceUtil.op_Hangzhou_Stocktake_MyTasks(json.toString());
+            } catch (Exception e) {
+                return null;
+            }
+        }
+
+        @Override
+        protected void onPostExecute(WsResult result) {
+            super.onPostExecute(result);
+            if (progressDialog != null && progressDialog.isShowing()) {
+                progressDialog.dismiss();
+            }
+            myTasksAsyncTask = null;
+            if (result == null || !result.getResult()) {
+                if (taskStatusView != null) {
+                    taskStatusView.setText("加载失败，请点击右上角刷新");
+                }
+                ToastUtil.showFailureShort(result == null ? "网络请求失败" : result.getErrorInfo());
+                return;
+            }
+            showMyTasks(result.getInfo());
+        }
     }
 
     private int dip(int value) {

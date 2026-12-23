@@ -50,6 +50,7 @@ public class MessageManageActivity extends BaseActivity {
     private BottomNavigationView.OnNavigationItemSelectedListener mOnNavigationItemSelectedListener
             = new BottomNavigationView.OnNavigationItemSelectedListener() {
 
+        @Override
         public boolean onNavigationItemSelected(@NonNull MenuItem item) {
             switch (item.getItemId()) {
                 case R.id.navigation_contact_usual:
@@ -67,6 +68,7 @@ public class MessageManageActivity extends BaseActivity {
     };
     private CommProgressDialog progressDialog;
 
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_message_main_layout);
@@ -107,6 +109,7 @@ public class MessageManageActivity extends BaseActivity {
     }
 
     private class GetMessageAsyncTask extends AsyncTask<String, Void, Void> {
+        @Override
         protected Void doInBackground(String... params) {
             switch (contactType) {
                 case 0:
@@ -122,6 +125,7 @@ public class MessageManageActivity extends BaseActivity {
             return null;
         }
 
+        @Override
         protected void onPreExecute() {
             if (progressDialog == null) {
                 progressDialog = new CommProgressDialog.Builder(MessageManageActivity.this).setTitle("正在获取数据").create();
@@ -130,6 +134,7 @@ public class MessageManageActivity extends BaseActivity {
             //pbScan.setVisibility(View.VISIBLE);
         }
 
+        @Override
         protected void onPostExecute(Void result) {
             bindObjectListsToAdapter(contacts);
             //pbScan.setVisibility(View.INVISIBLE);
@@ -138,6 +143,7 @@ public class MessageManageActivity extends BaseActivity {
             }
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
@@ -187,6 +193,7 @@ public class MessageManageActivity extends BaseActivity {
                 recyclerView.setLayoutManager(new LinearLayoutManager(MessageManageActivity.this));
                 recyclerView.setAdapter(ObjectAdapter);
                 ObjectAdapter.setOnItemClickListener(new OnItemClickListener() {
+                    @Override
                     public void OnItemClick(View view, int position) {
                         if (JList != null) {
                             Selected_Object = JList.get(position);

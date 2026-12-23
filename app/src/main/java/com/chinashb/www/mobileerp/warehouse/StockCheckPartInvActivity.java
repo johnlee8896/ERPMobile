@@ -111,6 +111,7 @@ public class StockCheckPartInvActivity extends BaseActivity {
     private String pendingScanText = "";
     private final Handler inputHandler = new Handler();
     private final Runnable parseInputRunnable = new Runnable() {
+        @Override
         public void run() {
             if (!TextUtils.isEmpty(pendingScanText)) {
                 parseScanData(pendingScanText);
@@ -121,6 +122,7 @@ public class StockCheckPartInvActivity extends BaseActivity {
     public StockCheckPartInvActivity() {
     }
 
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         //todo  这个页面还没有统一
@@ -236,6 +238,7 @@ public class StockCheckPartInvActivity extends BaseActivity {
 
     void setButtonClick() {
         btnSelectCheckFile.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 Intent intent = new Intent(StockCheckPartInvActivity.this, SelectItemActivity.class);
 //                Intent intent = new Intent(StockCheckPartInvActivity.this, CommonSelectItemActivity.class);
@@ -294,6 +297,7 @@ public class StockCheckPartInvActivity extends BaseActivity {
 
 
         btnScanIst.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 if (SelectCI == null) {
                     ToastUtil.showFailureLong("请先选择盘点表");
@@ -309,6 +313,7 @@ public class StockCheckPartInvActivity extends BaseActivity {
 
         btnScanItem.setOnClickListener(new View.OnClickListener() {
 
+            @Override
             public void onClick(View v) {
                 if (thePlace == null) {
 //                    Toast.makeText(StockCheckPartInvActivity.this, "请先扫描托盘所在的仓库单元位置条码", Toast.LENGTH_LONG).show();
@@ -326,6 +331,7 @@ public class StockCheckPartInvActivity extends BaseActivity {
 
         btnCommit.setOnClickListener(new View.OnClickListener() {
 
+            @Override
             public void onClick(View v) {
                 if (SelectCI == null) {
                     ToastUtil.showFailureLong("请先选择盘点表");
@@ -382,6 +388,7 @@ public class StockCheckPartInvActivity extends BaseActivity {
         });
 
         btnCal.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 if (boxItemEntity == null && panDianItemBean == null){
                     ToastUtil.showFailureShort("未选择物料，请扫描物料或搜索！");
@@ -413,6 +420,7 @@ public class StockCheckPartInvActivity extends BaseActivity {
         });
 
         inputEditText.addTextChangedListener(new TextWatcherImpl() {
+            @Override
 protected void onTextChangedSafe(CharSequence text) {
                 String textValue = text == null ? "" : text.toString();
                 if (TextUtils.isEmpty(textValue)) {
@@ -432,42 +440,49 @@ protected void onTextChangedSafe(CharSequence text) {
         });
 
         storeAreaEditText.addTextChangedListener(new TextWatcherImpl() {
+            @Override
 protected void onTextChangedSafe(CharSequence text) {
                 storeArea = text.toString();
             }
         });
 
         manuLotEditText.addTextChangedListener(new TextWatcherImpl() {
+            @Override
 protected void onTextChangedSafe(CharSequence text) {
                 manuLotNO = text.toString();
             }
         });
 
         realQtyTextView.addTextChangedListener(new TextWatcherImpl() {
+            @Override
 protected void onTextChangedSafe(CharSequence text) {
                                 qty = text.toString();
             }
         });
 
         etRemark.addTextChangedListener(new TextWatcherImpl() {
+            @Override
 protected void onTextChangedSafe(CharSequence text) {
                                 remark = text.toString();
 //                parseScanData(text.toString());
             }
         });
         etN.addTextChangedListener(new TextWatcherImpl() {
+            @Override
 protected void onTextChangedSafe(CharSequence text) {
                                 N = text.toString();
 //                parseScanData(text.toString());
             }
         });
         etPN.addTextChangedListener(new TextWatcherImpl() {
+            @Override
 protected void onTextChangedSafe(CharSequence text) {
                                 PN = text.toString();
 //                parseScanData(text.toString());
             }
         });
         etDQ.addTextChangedListener(new TextWatcherImpl() {
+            @Override
 protected void onTextChangedSafe(CharSequence text) {
                                 DQ = text.toString();
 //                parseScanData(text.toString());
@@ -578,6 +593,7 @@ protected void onTextChangedSafe(CharSequence text) {
 
 
 
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         //选择盘点文件
         if (requestCode == 200 && resultCode == 1) {
@@ -764,6 +780,7 @@ protected void onTextChangedSafe(CharSequence text) {
 //    }
 
 
+    @Override
     protected void onResume() {
         if (getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
@@ -789,6 +806,7 @@ protected void onTextChangedSafe(CharSequence text) {
     private class AsyncGetInvBox extends AsyncTask<String, Void, Void> {
         BoxItemEntity boxItemEntity;
 
+        @Override
         protected Void doInBackground(String... params) {
 
             BoxItemEntity bi = null;
@@ -815,6 +833,7 @@ protected void onTextChangedSafe(CharSequence text) {
         }
 
 
+        @Override
         protected void onPostExecute(Void result) {
             //tv.setText(fahren + "∞ F");
 
@@ -874,10 +893,12 @@ protected void onTextChangedSafe(CharSequence text) {
             //pbScan.setVisibility(View.INVISIBLE);
         }
 
+        @Override
         protected void onPreExecute() {
             //pbScan.setVisibility(View.VISIBLE);
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
@@ -887,6 +908,7 @@ protected void onTextChangedSafe(CharSequence text) {
     private class AsyncGetItemWujin extends AsyncTask<String, Void, Void> {
         BoxItemEntity boxItemEntity;
 
+        @Override
         protected Void doInBackground(String... params) {
 
             BoxItemEntity bi = null;
@@ -906,6 +928,7 @@ protected void onTextChangedSafe(CharSequence text) {
         }
 
 
+        @Override
         protected void onPostExecute(Void result) {
             //tv.setText(fahren + "∞ F");
 
@@ -968,10 +991,12 @@ protected void onTextChangedSafe(CharSequence text) {
             //pbScan.setVisibility(View.INVISIBLE);
         }
 
+        @Override
         protected void onPreExecute() {
             //pbScan.setVisibility(View.VISIBLE);
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
@@ -981,11 +1006,13 @@ protected void onTextChangedSafe(CharSequence text) {
     private class GetIstAsynctTask extends AsyncTask<String, Void, Void> {
         private IstPlaceEntity scanIstPlaceEntity;
 
+        @Override
         protected Void doInBackground(String... params) {
             scanIstPlaceEntity = WebServiceUtil.op_Check_Commit_IST_Barcode(scanstring);
             return null;
         }
 
+        @Override
         protected void onPostExecute(Void result) {
 
             if (scanIstPlaceEntity != null && scanIstPlaceEntity.getResult()) {
@@ -1008,10 +1035,12 @@ protected void onTextChangedSafe(CharSequence text) {
             //pbScan.setVisibility(View.INVISIBLE);
         }
 
+        @Override
         protected void onPreExecute() {
             //pbScan.setVisibility(View.VISIBLE);
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
@@ -1021,6 +1050,7 @@ protected void onTextChangedSafe(CharSequence text) {
     private class CommitStockResultAsyncTask extends AsyncTask<String, Void, Void> {
         WsResult ws_result;
 
+        @Override
 
         protected Void doInBackground(String... params) {
             int Bu_ID = UserSingleton.get().getUserInfo().getBu_ID();
@@ -1155,6 +1185,7 @@ protected void onTextChangedSafe(CharSequence text) {
             return null;
         }
 
+        @Override
         protected void onPostExecute(Void result) {
             isCommitingResult = false;
             if (ws_result != null && ws_result.getResult()) {
@@ -1190,12 +1221,14 @@ protected void onTextChangedSafe(CharSequence text) {
 
         }
 
+        @Override
         protected void onPreExecute() {
             //pbScan.setVisibility(View.VISIBLE);
 
 
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
 

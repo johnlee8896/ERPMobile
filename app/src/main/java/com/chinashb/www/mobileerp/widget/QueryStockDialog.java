@@ -24,6 +24,7 @@ import com.chinashb.www.mobileerp.singleton.UserSingleton;
 import com.chinashb.www.mobileerp.utils.IntentConstant;
 import com.chinashb.www.mobileerp.utils.JsonUtil;
 import com.chinashb.www.mobileerp.utils.ScreenUtil;
+import com.chinashb.www.mobileerp.widget.CustomRecyclerView;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 
@@ -182,9 +183,9 @@ public class QueryStockDialog extends BaseDialog {
                     .format(new Date()) + " 00:00:00.000";
             String sql = String.format(Locale.US,
                     "SELECT CASE WHEN GROUPING(m.wc_id) = 1 THEN N'合计' ELSE w.wc_name END AS 产线 "
-                            + ",SUM(CASE WHEN m.PShift_ID = 1 THEN m.MPI_Quantity*b.Qty ELSE 0 END) AS 白班需求数 "
-                            + ",SUM(CASE WHEN m.PShift_ID = 2 THEN m.MPI_Quantity*b.Qty ELSE 0 END) AS 夜班需求数 "
-                            + ",SUM(m.MPI_Quantity*b.Qty) AS 合计需求数 "
+                            + ",SUM(CASE WHEN m.PShift_ID = 1 THEN m.MPI_Quantity ELSE 0 END) AS 白班需求数 "
+                            + ",SUM(CASE WHEN m.PShift_ID = 2 THEN m.MPI_Quantity ELSE 0 END) AS 夜班需求数 "
+                            + ",SUM(m.MPI_Quantity) AS 合计需求数 "
                             + ",COUNT(*) AS 需求计划数 "
                             + "FROM mpi_wc m "
                             + "INNER JOIN abom b ON b.abv_id = m.abv_id AND b.item_id = %d "
@@ -194,8 +195,6 @@ public class QueryStockDialog extends BaseDialog {
                             + "GROUP BY GROUPING SETS ((m.wc_id, w.wc_name),()) "
                             + "ORDER BY GROUPING(m.wc_id) DESC, m.wc_id",
                     itemId, buId, mpiDate);
-
-
             try {
                 WsResult result = WebServiceUtil.getDataTable(sql);
                 if (result == null || !result.getResult()) {

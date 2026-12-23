@@ -91,6 +91,7 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
     //    private ProgressBar pbScan;
     private UserInfoEntity userInfo;
 
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_stock_part_main_layout);
@@ -154,6 +155,7 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
 
     }
 
+    @Override
     protected void onResume() {
         //设置为竖屏幕
         if (getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
@@ -175,6 +177,7 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
             QueryAsyncTask query = new QueryAsyncTask();
             query.execute(sql);
             query.setLoadDataCompleteListener(new OnLoadDataListener() {
+                @Override
                 public void loadComplete(List<JsonObject> jsonObjectList) {
                     if (jsonObjectList != null && jsonObjectList.size() > 0) {
                         HashMap<Integer, String> departmentIDNameMap = new HashMap<>();
@@ -184,7 +187,11 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
                             departmentIDNameMap.put(departmentID, departmentName);
                         }
                         UserSingleton.get().setDepartmentMap(departmentIDNameMap);
+                    }
+                }
             });
+        }
+    }
 
     private void setViewsListener() {
         scanToStockButton.setOnClickListener(this);
@@ -233,6 +240,8 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
         } else {
             Intent intent = new Intent(StockPartMainActivity.this, StockPutActivity.class);
             startActivity(intent);
+        }
+    }
 
     private void scanToStock() {
         if (userInfo == null) {
@@ -240,8 +249,12 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
         } else {
             Intent intent = new Intent(StockPartMainActivity.this, StockInActivity.class);
             startActivity(intent);
+        }
+    }
 
 
+
+    @Override
     public void onClick(View view) {
         if (view == scanToStockButton) {
             scanToStock();
@@ -361,6 +374,8 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
 
         }
 
+    }
+
     /**
      * 自制成品，与在制品共用一个页面，区别在于type不同
      */
@@ -373,6 +388,8 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
             intent.putExtra("Ac_Type", 2);
 
             startActivity(intent);
+        }
+    }
 
     private void workLineIn() {
         if (userInfo == null) {
@@ -380,6 +397,8 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
         } else {
             Intent intent = new Intent(StockPartMainActivity.this, PartWorkLinePutActivity.class);
             startActivity(intent);
+        }
+    }
 
     private void partStockCheck(boolean fromZaiZhiPin) {
         if (userInfo == null) {
@@ -390,6 +409,8 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
             intent.putExtra(IntentConstant.Intent_Extra_check_from_zaizhipin, fromZaiZhiPin);
             intent.putExtra(IntentConstant.Intent_Extra_check_part, true);
             startActivity(intent);
+        }
+    }
 
     private void partStockCheckNew() {
         if (userInfo == null) {
@@ -400,6 +421,8 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
             intent.putExtra("Ac_Type", 1);
             intent.putExtra(IntentConstant.Intent_Extra_check_part, true);
             startActivity(intent);
+        }
+    }
 
     private void partStockIn() {
         if (userInfo == null) {
@@ -408,6 +431,8 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
             Intent intent = new Intent(StockPartMainActivity.this, StockQueryPartActivity.class);
             startActivity(intent);
 
+        }
+    }
 
     private void completeProduct() {
         if (userInfo == null) {
@@ -415,6 +440,8 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
         } else {
             Intent intent = new Intent(StockPartMainActivity.this, StockQueryProductActivity.class);
             startActivity(intent);
+        }
+    }
 
     private void departMentIn() {
         if (userInfo == null) {
@@ -422,6 +449,8 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
         } else {
             Intent intent = new Intent(StockPartMainActivity.this, StockPartDepartmentInActivity.class);
             startActivity(intent);
+        }
+    }
 
     private void freezeStock() {
         if (userInfo == null) {
@@ -429,6 +458,8 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
         } else {
             Intent intent = new Intent(StockPartMainActivity.this, StockFreezeActivity.class);
             startActivity(intent);
+        }
+    }
 
     private void moveStockArea() {
         if (userInfo == null) {
@@ -436,6 +467,8 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
         } else {
             Intent intent = new Intent(StockPartMainActivity.this, StockPartMoveActivity.class);
             startActivity(intent);
+        }
+    }
 
     private void makingProductCheck() {
         partStockCheck(true);
@@ -447,6 +480,8 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
         } else {
             Intent intent = new Intent(StockPartMainActivity.this, StockReworkWCActivity.class);
             startActivity(intent);
+        }
+    }
 
     /**
      * codex by john 2026-11-21 - 按人员功能按钮结果隐藏零件仓菜单。
@@ -519,5 +554,9 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
                 if (child instanceof Button && child.getVisibility() == View.VISIBLE) {
                     rowHasVisibleButton = true;
                     break;
+                }
+            }
             row.setVisibility(rowHasVisibleButton ? View.VISIBLE : View.GONE);
+        }
+    }
 }

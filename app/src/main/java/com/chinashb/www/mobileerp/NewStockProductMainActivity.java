@@ -47,6 +47,7 @@ public class NewStockProductMainActivity extends BaseActivity implements Warehou
     private WarehouseMenuAdapter adapter;
     private boolean permissionLoaded;
 
+    @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_new_stock_product_main_layout);
@@ -84,6 +85,7 @@ public class NewStockProductMainActivity extends BaseActivity implements Warehou
         }
     }
 
+    @Override
     public void onMenuClick(WarehouseMenuItem item) {
         if (item == null) {
             return;

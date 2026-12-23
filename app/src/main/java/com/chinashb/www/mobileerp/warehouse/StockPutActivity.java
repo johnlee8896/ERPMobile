@@ -68,6 +68,7 @@ public class StockPutActivity extends BaseActivity {
     private CustomRecyclerView assistRecyclerView;
     private CommonSingleTextViewAdapter assistAdapter;
 
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         bindView();
@@ -104,6 +105,7 @@ public class StockPutActivity extends BaseActivity {
     protected void setButtonListener() {
 
         selectMWHasPlanButton.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View view) {
 
                 //StockPutActivity.AsyncGetMWItems task = new StockPutActivity.AsyncGetMWItems();
@@ -126,6 +128,7 @@ public class StockPutActivity extends BaseActivity {
         });
 
         selectMWNewPlanButton.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View view) {
                 if (newPlanPickerOpen) { return; }
                 // Only the picker returns a replacement plan; Back leaves the current page unchanged.
@@ -138,6 +141,7 @@ public class StockPutActivity extends BaseActivity {
 
 
         continuePutButton.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View view) {
                 handleContinuePut(false, "继续投料");
                 showIssueViews();
@@ -179,6 +183,7 @@ public class StockPutActivity extends BaseActivity {
         });
 
         extraPutButton.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View view) {
 
                 if (mpiWcBean != null) {
@@ -298,6 +303,7 @@ public class StockPutActivity extends BaseActivity {
 
 
 
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         IntentResult result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
         if (requestCode == REQUEST_NEW_PLAN) { newPlanPickerOpen = false; }
@@ -369,6 +375,7 @@ public class StockPutActivity extends BaseActivity {
         MpiWcBean scanresult;
         List<PlanInnerDetailEntity> planInnerDetailEntityList;
 
+        @Override
         protected Void doInBackground(String... params) {
             MpiWcBean mpiWcBean = WebServiceUtil.op_Check_Commit_MW_Barcode(scanstring);
             scanresult = mpiWcBean;
@@ -382,10 +389,12 @@ public class StockPutActivity extends BaseActivity {
             return null;
         }
 
+        @Override
         protected void onPreExecute() {
             //pbScan.setVisibility(View.VISIBLE);
         }
 
+        @Override
         protected void onPostExecute(Void result) {
             //tv.setText(fahren + "∞ F");
             if (scanresult != null) {
@@ -402,6 +411,7 @@ public class StockPutActivity extends BaseActivity {
             //pbScan.setVisibility(View.INVISIBLE);
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
@@ -412,6 +422,7 @@ public class StockPutActivity extends BaseActivity {
         List<PlanInnerDetailEntity> planInnerDetailEntityList;
         private long loadedPlanId;
 
+        @Override
         protected Void doInBackground(String... params) {
             if (mpiWcBean != null) {
                 loadedPlanId = mpiWcBean.getMPIWC_ID();
@@ -423,10 +434,12 @@ public class StockPutActivity extends BaseActivity {
             return null;
         }
 
+        @Override
         protected void onPreExecute() {
             //pbScan.setVisibility(View.VISIBLE);
         }
 
+        @Override
         protected void onPostExecute(Void result) {
             //tv.setText(fahren + "∞ F");
             if (planInnerDetailEntityList != null && mpiWcBean != null
@@ -438,6 +451,7 @@ public class StockPutActivity extends BaseActivity {
             //pbScan.setVisibility(View.INVISIBLE);
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
@@ -446,15 +460,18 @@ public class StockPutActivity extends BaseActivity {
     private class AsyncGetMWItems extends AsyncTask<String, Void, List<PlanInnerDetailEntity>> {
         MpiWcBean scanresult;
 
+        @Override
         protected List<PlanInnerDetailEntity> doInBackground(String... params) {
             List<PlanInnerDetailEntity> planInnerDetailEntityList = WebServiceUtil.opGetMWIssedItems((long) 471058);
             return planInnerDetailEntityList;
         }
 
+        @Override
         protected void onPreExecute() {
             //pbScan.setVisibility(View.VISIBLE);
         }
 
+        @Override
         protected void onPostExecute(List<PlanInnerDetailEntity> result) {
             //tv.setText(fahren + "∞ F");
             if (result != null) {
@@ -467,6 +484,7 @@ public class StockPutActivity extends BaseActivity {
             //pbScan.setVisibility(View.INVISIBLE);
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
@@ -475,6 +493,7 @@ public class StockPutActivity extends BaseActivity {
 
     private class GetExtraPutHRListAsyncTask extends AsyncTask<Void, String, String> {
 
+        @Override
         protected String doInBackground(Void... voids) {
 
 
@@ -497,6 +516,7 @@ public class StockPutActivity extends BaseActivity {
             return null;
         }
 
+        @Override
         protected void onPostExecute(String jsonData) {
             super.onPostExecute(jsonData);
             ArrayList<ExtraHRBean> wcList = new ArrayList<ExtraHRBean>();
@@ -562,6 +582,7 @@ public class StockPutActivity extends BaseActivity {
 //    }
     private class GetAssistListAsyncTask extends AsyncTask<Void, Void, String> {
 
+        @Override
         protected String doInBackground(Void... voids) {
             WsResult result = WebServiceUtil.op_Get_MW_Assist_Items(
                     UserSingleton.get().getUserInfo().getBu_ID(), mpiWcBean.getItem_ID());
@@ -571,6 +592,7 @@ public class StockPutActivity extends BaseActivity {
             return "";
         }
 
+        @Override
         protected void onPostExecute(String jsonData) {
             super.onPostExecute(jsonData);
             Gson gson = new Gson();

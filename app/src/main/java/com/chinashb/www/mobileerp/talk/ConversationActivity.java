@@ -56,6 +56,7 @@ public class ConversationActivity extends BaseActivity implements View.OnClickLi
     private boolean firstLoad = true;
     private boolean loading = false;
 
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_conversation);
@@ -105,6 +106,7 @@ public class ConversationActivity extends BaseActivity implements View.OnClickLi
 
     protected void addRvMsgScrollListener() {
         recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
+                                             @Override
                                              public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
                                                  super.onScrolled(recyclerView, dx, dy);
 
@@ -136,6 +138,7 @@ public class ConversationActivity extends BaseActivity implements View.OnClickLi
 
         recyclerView.setOnTouchListener(new View.OnTouchListener() {
 
+                                            @Override
                                             public boolean onTouch(View v, MotionEvent event) {
                                                 switch (event.getAction()) {
                                                     case MotionEvent.ACTION_DOWN:
@@ -244,6 +247,7 @@ public class ConversationActivity extends BaseActivity implements View.OnClickLi
         return false;
     }
 
+    @Override
     public void onClick(View v) {
         if (v == imageButton) {
 
@@ -262,6 +266,7 @@ public class ConversationActivity extends BaseActivity implements View.OnClickLi
         String otherName;
         Bitmap otherPicBitmap;
 
+        @Override
         protected Void doInBackground(String... params) {
             switch (contactType) {
                 case 0:
@@ -360,6 +365,7 @@ public class ConversationActivity extends BaseActivity implements View.OnClickLi
 
         }
 
+        @Override
         protected void onPostExecute(Void result) {
             //第一次直接滚到最后
             msgAdapter.notifyDataSetChanged();
@@ -372,10 +378,12 @@ public class ConversationActivity extends BaseActivity implements View.OnClickLi
             //pbScan.setVisibility(View.INVISIBLE);
         }
 
+        @Override
         protected void onPreExecute() {
             //pbScan.setVisibility(View.VISIBLE);
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
@@ -384,6 +392,7 @@ public class ConversationActivity extends BaseActivity implements View.OnClickLi
     private class SendMsgAsyncTask extends AsyncTask<Msg, Void, List<JsonObject>> {
 
 
+        @Override
         protected List<JsonObject> doInBackground(Msg... strings) {
 
             Msg m = strings[0];
@@ -397,16 +406,19 @@ public class ConversationActivity extends BaseActivity implements View.OnClickLi
             return null;
         }
 
+        @Override
         protected void onPostExecute(List<JsonObject> result) {
             super.onPostExecute(result);
 
 
         }
 
+        @Override
         protected void onPreExecute() {
             super.onPreExecute();
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
             super.onProgressUpdate(values);
         }

@@ -107,6 +107,7 @@ public class StockPartDepartmentInActivity extends BaseActivity {
     private CommonSelectInputDialog hrNODialog;
 
     private OnViewClickListener onHRNOViewClickListener = new OnViewClickListener() {
+        @Override
         public <T> void onClickAction(View v, String tag, T t) {
             if (t != null) {
                 String hrNO = (String) t;
@@ -123,6 +124,7 @@ public class StockPartDepartmentInActivity extends BaseActivity {
         }};
 
     private class JudgeRdmOperationCorrectTask extends AsyncTask<Void, Void, WsResult> {
+        @Override
         protected WsResult doInBackground(Void... params) {
             String productItem = (productFeeRdmBean != null) ? productFeeRdmBean.getNumber() : "";
             String subItem = (selectedSubProgramCode != null) ? selectedSubProgramCode : "";
@@ -136,6 +138,7 @@ public class StockPartDepartmentInActivity extends BaseActivity {
                     subItem);
         }
 
+        @Override
         protected void onPostExecute(WsResult result) {
             if (result != null && result.getResult()) {
                 new WarehouseOutAsyncTask().execute();
@@ -147,12 +150,14 @@ public class StockPartDepartmentInActivity extends BaseActivity {
     }
 
     private class GetProductFeeRdmAsyncTask extends AsyncTask<Void, Void, List<ProductFeeRdmBean>> {
+        @Override
         protected List<ProductFeeRdmBean> doInBackground(Void... params) {
             return WebServiceUtil.getProductFeeRdm(
                     UserSingleton.get().getHRID(),
                     UserSingleton.get().getUserInfo().getBu_ID());
         }
 
+        @Override
         protected void onPostExecute(List<ProductFeeRdmBean> list) {
             if (list == null || list.isEmpty()) {
                 ToastUtil.showToastShort("获取研发项目列表失败！");
@@ -185,12 +190,14 @@ public class StockPartDepartmentInActivity extends BaseActivity {
 
     private boolean isCurrentSmallPackage = false;
 
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         bindView(savedInstanceState);
         setButtonListener();
     }
 
+    @Override
     protected void onResume() {
         if (getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
@@ -198,6 +205,7 @@ public class StockPartDepartmentInActivity extends BaseActivity {
         super.onResume();
     }
 
+    @Override
     protected void onPause() {
         super.onPause();
         if (selectUseDialog != null && selectUseDialog.isShowing()) {
@@ -300,6 +308,7 @@ public class StockPartDepartmentInActivity extends BaseActivity {
 
     protected void setButtonListener() {
         selectDepartmentButton.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View view) {
 //                Intent intent = new Intent(StockDepartmentInActivity.this, SelectItemActivity.class);
                 Intent intent = new Intent(StockPartDepartmentInActivity.this, CommonSelectItemActivity.class);
@@ -329,6 +338,7 @@ public class StockPartDepartmentInActivity extends BaseActivity {
         });
 
         selectResearchProgramButton.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View view) {
                 // 调用新的 getProductFeeRdm 接口获取研发项目列表
                 new GetProductFeeRdmAsyncTask().execute();
@@ -337,6 +347,7 @@ public class StockPartDepartmentInActivity extends BaseActivity {
         });
 
         selectSubResearchProgramButton.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View view) {
                 if (productFeeRdmBean == null) {
                     ToastUtil.showToastShort("请先选择研发项目！");
@@ -347,6 +358,7 @@ public class StockPartDepartmentInActivity extends BaseActivity {
         });
 
         scanAddTrayButton.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View view) {
                 new IntentIntegrator(StockPartDepartmentInActivity.this).setCaptureActivity(CustomScannerActivity.class).initiateScan();
 //                parseScanResult("VB/MT/604140/S/0/IV/132895/P/SG00400-1000B A6/D/20190818/L/20190818-B7-1-1/N/780/Q/1920");
@@ -354,6 +366,7 @@ public class StockPartDepartmentInActivity extends BaseActivity {
         });
 
         outStockButton.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View view) {
                 if (!hasSelectUse) {
                     ToastUtil.showToastShort("您还没有选择用途，请选择!");
@@ -393,6 +406,7 @@ public class StockPartDepartmentInActivity extends BaseActivity {
 
 
                         builder.setOnViewClickListener(new OnDialogViewClickListener() {
+                            @Override
                             public void onViewClick(Dialog dialog, View v, int tag) {
                                 switch (tag) {
                                     case CommAlertDialog.TAG_CLICK_LEFT:
@@ -410,6 +424,7 @@ public class StockPartDepartmentInActivity extends BaseActivity {
             }
         });
         inputEditText.addTextChangedListener(new TextWatcherImpl() {
+            @Override
             protected void onTextChangedSafe(CharSequence text) {
                 //                if (text.toString().endsWith("\n")) {
                 if (text.toString().length() > 0) {
@@ -436,6 +451,7 @@ public class StockPartDepartmentInActivity extends BaseActivity {
             }
             selectUseDialog.show();
             selectUseDialog.setOnViewClickListener(new OnViewClickListener() {
+                @Override
                 public <T> void onClickAction(View v, String tag, T t) {
 //                    if (!TextUtils.isEmpty(description)) {
 //                        ToastUtil.showToastShort("您已经选择用途了");
@@ -529,6 +545,7 @@ public class StockPartDepartmentInActivity extends BaseActivity {
 
 
 
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         //选择部门
         if (requestCode == 100 && resultCode == 1) {
@@ -629,6 +646,7 @@ public class StockPartDepartmentInActivity extends BaseActivity {
 //        }
 //    }
 
+    @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putSerializable("BoxItemList", (Serializable) boxItemEntityList);
@@ -638,6 +656,7 @@ public class StockPartDepartmentInActivity extends BaseActivity {
     private class AsyncGetIssueMoreExtraBox extends AsyncTask<String, Void, Void> {
         private BoxItemEntity boxItemEntity;
 
+        @Override
         protected Void doInBackground(String... params) {
             BoxItemEntity boxItemEntity = WebServiceUtil.op_Check_Commit_Inv_Out_Item_Barcode(UserSingleton.get().getUserInfo().getBu_ID(), scanstring);
             originalScanQty = boxItemEntity.getQty();
@@ -660,10 +679,12 @@ public class StockPartDepartmentInActivity extends BaseActivity {
             return null;
         }
 
+        @Override
         protected void onPreExecute() {
             //pbScan.setVisibility(View.VISIBLE);
         }
 
+        @Override
         protected void onPostExecute(Void result) {
             //tv.setText(fahren + "∞ F");
             if (boxItemEntity != null) {
@@ -676,6 +697,7 @@ public class StockPartDepartmentInActivity extends BaseActivity {
             //pbScan.setVisibility(View.INVISIBLE);
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
@@ -708,6 +730,7 @@ public class StockPartDepartmentInActivity extends BaseActivity {
     private class WarehouseOutAsyncTask extends AsyncTask<String, Void, Void> {
         private WsResult ws_result;
 
+        @Override
         protected Void doInBackground(String... params) {
             int count = 0;
             int boxItemSize = boxItemEntityList.size();
@@ -735,10 +758,12 @@ public class StockPartDepartmentInActivity extends BaseActivity {
             return null;
         }
 
+        @Override
         protected void onPreExecute() {
             pbBackground.setVisibility(View.VISIBLE);
         }
 
+        @Override
         protected void onPostExecute(Void result) {
             issueMoreItemAdapter.notifyDataSetChanged();
             recyclerView.setAdapter(issueMoreItemAdapter);
@@ -760,6 +785,7 @@ public class StockPartDepartmentInActivity extends BaseActivity {
             currentNRDMItemSubNumber = "";
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
@@ -768,6 +794,7 @@ public class StockPartDepartmentInActivity extends BaseActivity {
     //// TODO: 2019/7/15 这里根存储的可能有出入，可能有问题
     private class GetHrNameAsyncTask extends AsyncTask<String, Void, UserAllInfoEntity> {
         //Image hr_photo;
+        @Override
         protected UserAllInfoEntity doInBackground(String... params) {
             int hrId = Integer.parseInt(params[0]);
 //            userInfo = WebServiceUtil.getHRName_Bu(userInfo.getHR_ID());
@@ -796,10 +823,12 @@ public class StockPartDepartmentInActivity extends BaseActivity {
             return null;
         }
 
+        @Override
         protected void onPreExecute() {
 //            scanProgressBar.setVisibility(View.VISIBLE);
         }
 
+        @Override
         protected void onPostExecute(UserAllInfoEntity userAllInfoEntity) {
 //            if (userInfo != null) {
 ////                setTvUserName();
@@ -838,6 +867,7 @@ public class StockPartDepartmentInActivity extends BaseActivity {
             hasScanHrCode = true;
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
@@ -845,6 +875,7 @@ public class StockPartDepartmentInActivity extends BaseActivity {
 
     private class GetHrEntityAsyncTask extends AsyncTask<String, Void, UserAllInfoEntity> {
         //Image hr_photo;
+        @Override
         protected UserAllInfoEntity doInBackground(String... params) {
 //            int hrId = Integer.parseInt(params[0]);
 //            if (params == null || params.length == 0){
@@ -879,10 +910,12 @@ public class StockPartDepartmentInActivity extends BaseActivity {
             return null;
         }
 
+        @Override
         protected void onPreExecute() {
 //            scanProgressBar.setVisibility(View.VISIBLE);
         }
 
+        @Override
         protected void onPostExecute(UserAllInfoEntity userAllInfoEntity) {
 //            if (userInfo != null) {
 ////                setTvUserName();

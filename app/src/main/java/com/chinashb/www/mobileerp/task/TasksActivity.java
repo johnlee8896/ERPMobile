@@ -61,6 +61,7 @@ public class TasksActivity extends BaseActivity {
     private BottomNavigationView.OnNavigationItemSelectedListener mOnNavigationItemSelectedListener
             = new BottomNavigationView.OnNavigationItemSelectedListener() {
 
+        @Override
         public boolean onNavigationItemSelected(@NonNull MenuItem item) {
             switch (item.getItemId()) {
                 case R.id.navigation_task_myall:
@@ -85,6 +86,7 @@ public class TasksActivity extends BaseActivity {
         }
     };
 
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_task_layout);
@@ -129,6 +131,7 @@ public class TasksActivity extends BaseActivity {
 
     private class GetTaskAsyncTask extends AsyncTask<String, Void, List<TaskBean>> {
 
+        @Override
         protected List<TaskBean> doInBackground(String... params) {
 
 
@@ -151,6 +154,7 @@ public class TasksActivity extends BaseActivity {
             return beanList;
         }
 
+        @Override
         protected void onPreExecute() {
             //pbScan.setVisibility(View.VISIBLE);
             if (progressDialog == null) {
@@ -159,6 +163,7 @@ public class TasksActivity extends BaseActivity {
             progressDialog.show();
         }
 
+        @Override
         protected void onPostExecute(List<TaskBean> beanList) {
 
 
@@ -169,6 +174,7 @@ public class TasksActivity extends BaseActivity {
             bindObjectListsToAdapter(beanList);
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
 

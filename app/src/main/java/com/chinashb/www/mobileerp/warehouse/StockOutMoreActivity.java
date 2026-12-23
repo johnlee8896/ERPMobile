@@ -88,6 +88,7 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
     private String lastProcessedBarcode;
     private long lastProcessedBarcodeTime;
 
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_stock_out_more_layout);
@@ -142,12 +143,14 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
         }
 
         addTrayButton.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View view) {
                 new IntentIntegrator(StockOutMoreActivity.this).setCaptureActivity(CustomScannerActivity.class).initiateScan();
             }
         });
 
         btnWarehouseOut.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View view) {
                 handleStockOut();
             }
@@ -159,6 +162,7 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
         });
 
         inputEditText.addTextChangedListener(new TextWatcherImpl() {
+            @Override
                 protected void onTextChangedSafe(CharSequence text) {
                 //                if (text.toString().endsWith("\n")) {
                 if (text.toString().length() > 0) {
@@ -166,6 +170,8 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
 
 //                    parseScanResult(text.toString());
                     AfterGetItemBarcode(text.toString());
+                }
+            }
         });
 
         selectDateButton.setText(UnitFormatUtil.formatTimeToDayChinese(System.currentTimeMillis()));
@@ -224,6 +230,8 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
                 timePickerManager.setDateRange(todayDate,endDate);
             }
 
+
+        }
         if (pickType == TimePickerManager.PICK_TYPE_ARRIVE_DATE || pickType == TimePickerManager.PICK_TYPE_OUT_DATE) {
             timePickerManager.setShowType(TimePickerManager.PICK_TYPE_YEAR, 3);
         } else {
@@ -235,6 +243,7 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
         AppUtil.forceHideInputMethod(StockOutMoreActivity.this);
     }
 
+    @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
 
@@ -264,15 +273,24 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
 
 
                 builder.setOnViewClickListener(new OnDialogViewClickListener() {
+                    @Override
                     public void onViewClick(Dialog dialog, View v, int tag) {
                         switch (tag) {
                             case CommAlertDialog.TAG_CLICK_LEFT:
                                 CommonUtil.doLogout(StockOutMoreActivity.this);
                                 dialog.dismiss();
                                 break;
+                        }
+                    }
                 });
+                builder.create().show();
+            }
+        }
+    }
 
 
+
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         IntentResult result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
         if (result != null) {
@@ -287,7 +305,10 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
         } else {
             // This is important, otherwise the result will not be passed to the fragment
             super.onActivityResult(requestCode, resultCode, data);
+        }
+    }
 
+    @Override
     protected void onResume() {
         //设置为横屏幕
         if (getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
@@ -302,6 +323,7 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
             return;
         }
         recyclerView.post(new Runnable() {
+            @Override
             public void run() {
                 if (isFinishing()) {
                     return;
@@ -333,17 +355,29 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
                         lastProcessedBarcode = content;
                         lastProcessedBarcodeTime = System.currentTimeMillis();
                         inputEditText.setText("");
+                        scanedString = content;
+                        isProcessingScan = true;
+                        new GetIssueMoreBoxAsyncTask().execute();
+                    }
+                }
+            }
+        }
+    }
 
+    @Override
     public <T> void onClickAction(View v, String tag, T date) {
         if (tag.equals(TimePickerManager.PICK_TYPE_OUT_DATE)) {
             selectDateButton.setText(UnitFormatUtil.sdf_YMD_Chinese.format(date));
             outDate = (Date) date;
+        }
+    }
 
     private class GetIssueMoreBoxAsyncTask extends AsyncTask<String, Void, Void> {
         BoxItemEntity boxItemEntity;
         boolean scanNormal = true;
         boolean shouldTrackScanCode;
 
+        @Override
         protected Void doInBackground(String... params) {
             // codex by john 2026-09-16 11:12 - 扫码解析加 try-catch 兜底，避免后端字段异常导致闪退
             try {
@@ -364,6 +398,8 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
                     } else {
                         boxItemEntity.setResult(false);
                         boxItemEntity.setErrorInfo("该包装已经在列表中");
+                    }
+                }
             } catch (Exception e) {
                 e.printStackTrace();
                 BoxItemEntity failed = new BoxItemEntity();
@@ -385,6 +421,10 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
                     }
                     if (boxItemEntity.getSMLI_ID() > 0) {
                         return boxItemEntityList.get(i).getSMLI_ID() == boxItemEntity.getSMLI_ID();
+                    }
+
+                }
+            }
             return false;
         }
 
@@ -393,7 +433,14 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
             if (box_item != null && planInnerDetailEntityList != null) {
                 for (int i = 0; i < planInnerDetailEntityList.size(); i++) {
                     PlanInnerDetailEntity issued_item = planInnerDetailEntityList.get(i);
+                    if (issued_item.getItem_ID() == box_item.getItem_ID()) {
+                        box_item.setNeedMoreQty(issued_item.getMoreQty());
+                    }
+                }
+            }
+        }
 
+        @Override
         protected void onPostExecute(Void result) {
             if (scanNormal){
                 if (boxItemEntity != null) {
@@ -402,6 +449,8 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
                     } else if (shouldTrackScanCode) {
                         boxItemEntityList.add(boxItemEntity);
                         scanCodeList.add(scanedString);
+                    }
+                }
                 refreshIssueMoreList();
                 pbScan.setVisibility(View.INVISIBLE);
                 if (isDirect) {
@@ -416,12 +465,16 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
             isProcessingScan = false;
         }
 
+        @Override
         protected void onPreExecute() {
             pbScan.setVisibility(View.VISIBLE);
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
+
+    }
 
     private class AsyncExeWarehouseOut extends AsyncTask<String, Void, Void> {
         WsResult ws_result;
@@ -434,7 +487,14 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
                     if (issued_item.getItem_ID() == boxItemEntity.getItem_ID()) {
                         float oldmoreqty = issued_item.getMoreQty();
                         float newmoreqty = oldmoreqty - boxItemEntity.getQty();
+                        issued_item.setMoreQty(newmoreqty);
 
+                    }
+                }
+            }
+        }
+
+        @Override
         protected Void doInBackground(String... params) {
 
             List<BoxItemEntity> selectedList = new ArrayList<>(boxItemEntityList);
@@ -461,6 +521,7 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
         }
 
 
+        @Override
         protected void onPostExecute(Void result) {
 
             if (!successList.isEmpty()) {
@@ -468,6 +529,8 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
                     BoxItemEntity boxItemEntity = successList.get(i);
                     boxItemEntityList.remove(boxItemEntity);
                     updateNeedQty(boxItemEntity);
+                }
+            }
             refreshIssueMoreList();
             scanCodeList.clear();
             pbScan.setVisibility(View.INVISIBLE);
@@ -477,14 +540,20 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
                 CommonUtil.ShowWsResultToast(StockOutMoreActivity.this, ws_result, "成功出库", Toast.LENGTH_SHORT);
             } else {
                 new ItemInvQueryAsyncTask().execute(currentItemId + "");
+            }
+        }
 
+        @Override
         protected void onPreExecute() {
             pbScan.setVisibility(View.VISIBLE);
             isExecutingOut = true;
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
+
+    }
 
     private class HandleWarehouseBackupAsyncTask extends AsyncTask<String, Void, Void> {
         WsResult ws_result;
@@ -497,7 +566,14 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
                     if (issued_item.getItem_ID() == boxItemEntity.getItem_ID()) {
                         float oldmoreqty = issued_item.getMoreQty();
                         float newmoreqty = oldmoreqty - boxItemEntity.getQty();
+                        issued_item.setMoreQty(newmoreqty);
 
+                    }
+                }
+            }
+        }
+
+        @Override
         protected Void doInBackground(String... params) {
 
             List<BoxItemEntity> selectedList = new ArrayList<>(boxItemEntityList);
@@ -526,6 +602,7 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
         }
 
 
+        @Override
         protected void onPostExecute(Void result) {
 
             if (!successList.isEmpty()) {
@@ -533,6 +610,8 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
                     BoxItemEntity boxItemEntity = successList.get(i);
                     boxItemEntityList.remove(boxItemEntity);
                     updateNeedQty(boxItemEntity);
+                }
+            }
             refreshIssueMoreList();
             scanCodeList.clear();
             pbScan.setVisibility(View.INVISIBLE);
@@ -540,17 +619,22 @@ public class StockOutMoreActivity extends BaseActivity implements OnViewClickLis
             CommonUtil.ShowWsResultToast(StockOutMoreActivity.this, ws_result, "备料成功", Toast.LENGTH_SHORT);
         }
 
+        @Override
         protected void onPreExecute() {
             pbScan.setVisibility(View.VISIBLE);
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
+
+    }
 
 
 private List<PartsEntity> partsEntityList;
     private class ItemInvQueryAsyncTask extends AsyncTask<String, Void, Void> {
         //ArrayList<PartsEntity> us = new ArrayList<PartsEntity>();
+        @Override
         protected Void doInBackground(String... params) {
 //            String keyWord = filterEditText.getText().toString();
             if (params != null && params.length > 0){
@@ -563,6 +647,7 @@ private List<PartsEntity> partsEntityList;
             return null;
         }
 
+        @Override
         protected void onPostExecute(Void result) {
             //tv.setText(fahren + "∞ F");b
             if (partsEntityList == null || partsEntityList.size() == 0) {
@@ -580,12 +665,15 @@ private List<PartsEntity> partsEntityList;
 
 
                 builder.setOnViewClickListener(new OnDialogViewClickListener() {
+                    @Override
                     public void onViewClick(Dialog dialog, View v, int tag) {
                         switch (tag) {
                             case CommAlertDialog.TAG_CLICK_LEFT:
                                 currentItemId = 0;
                                 dialog.dismiss();
                                 break;
+                        }
+                    }
                 });
                 builder.create().show();
             }
@@ -593,11 +681,15 @@ private List<PartsEntity> partsEntityList;
             //pbScan.setVisibility(View.INVISIBLE);
         }
 
+        @Override
         protected void onPreExecute() {
             //pbScan.setVisibility(View.VISIBLE);
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
+
+    }
 
 }

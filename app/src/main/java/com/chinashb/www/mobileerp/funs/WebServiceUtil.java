@@ -6201,6 +6201,14 @@ public class WebServiceUtil {
     }
 
     /**
+     * codex by john 2026-12-23 - 杭州无纸化盘点“我的任务”。
+     * 服务端按当前 HR_ID 及有效代理关系返回任务，客户端只传查询参数。
+     */
+    public static WsResult op_Hangzhou_Stocktake_MyTasks(String queryJson) {
+        return callCheckInventoryV3("op_Hangzhou_Stocktake_MyTasks", queryJson);
+    }
+
+    /**
      * codex by john 2026-11-28 - 计划管理登录字段加密，结果只放在本次进程内存。
      */
     public static String encryptPlanLoginValue(String value) {

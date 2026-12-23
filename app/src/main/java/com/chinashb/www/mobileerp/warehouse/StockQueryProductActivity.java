@@ -42,6 +42,7 @@ public class StockQueryProductActivity extends BaseActivity {
     private String scanstring;
     private int currentPage = 1;
 
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_stock_query_product);
@@ -69,6 +70,7 @@ public class StockQueryProductActivity extends BaseActivity {
 //        );
 
         btnQuery.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View view) {
                 currentPage = 1;
                 QueryProductStockAsyncTask t = new QueryProductStockAsyncTask();
@@ -79,6 +81,7 @@ public class StockQueryProductActivity extends BaseActivity {
         });
 
         btnQueryNextPage.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View view) {
                 if (productsEntityList != null) {
                     if (productsEntityList.size() >= 20) {
@@ -93,6 +96,7 @@ public class StockQueryProductActivity extends BaseActivity {
         });
 
         btnQueryPrePage.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View view) {
                 if (currentPage > 1) {
                     currentPage--;
@@ -110,6 +114,7 @@ public class StockQueryProductActivity extends BaseActivity {
     private class QueryProductStockAsyncTask extends AsyncTask<String, Void, Void> {
         //ArrayList<ProductsEntity> us = new ArrayList<ProductsEntity>();
 
+        @Override
         protected Void doInBackground(String... params) {
 
             String keyWord = etFilter.getText().toString();
@@ -122,6 +127,7 @@ public class StockQueryProductActivity extends BaseActivity {
         }
 
 
+        @Override
         protected void onPostExecute(Void result) {
             //tv.setText(fahren + "∞ F");
 
@@ -140,16 +146,19 @@ public class StockQueryProductActivity extends BaseActivity {
             //pbScan.setVisibility(View.INVISIBLE);
         }
 
+        @Override
         protected void onPreExecute() {
             //pbScan.setVisibility(View.VISIBLE);
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
     }
 
 
+    @Override
     protected void onResume() {
 //设置为横屏幕
         if (getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {

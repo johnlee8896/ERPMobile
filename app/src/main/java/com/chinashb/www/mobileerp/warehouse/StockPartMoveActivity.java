@@ -70,6 +70,7 @@ public class StockPartMoveActivity extends BaseActivity implements View.OnClickL
     private String pendingScanText = "";
     private final ArrayList<String> pendingBoxScanQueue = new ArrayList<>();
     private final Runnable parseInputRunnable = new Runnable() {
+        @Override
         public void run() {
             if (!TextUtils.isEmpty(pendingScanText)) {
                 parseScanResult(pendingScanText);
@@ -77,6 +78,7 @@ public class StockPartMoveActivity extends BaseActivity implements View.OnClickL
         }
     };
     private Handler handler = new Handler() {
+        @Override
         public void handleMessage(Message msg) {
             super.handleMessage(msg);
             if (msg.what == 0) {
@@ -91,6 +93,7 @@ public class StockPartMoveActivity extends BaseActivity implements View.OnClickL
         }
     };
 
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_stock_part_move_layout);
@@ -119,6 +122,7 @@ public class StockPartMoveActivity extends BaseActivity implements View.OnClickL
         mRecyclerView.setAdapter(boxitemAdapter);
 
         btnAddTray.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View view) {
                 if (boxitemList.size() < 10) {
                     new IntentIntegrator(StockPartMoveActivity.this).setCaptureActivity(CustomScannerActivity.class).initiateScan();
@@ -130,6 +134,7 @@ public class StockPartMoveActivity extends BaseActivity implements View.OnClickL
         });
 
         btnScanArea.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View view) {
                 if (boxitemList.size() > 0) {
                     int selectedcount = 0;
@@ -149,12 +154,14 @@ public class StockPartMoveActivity extends BaseActivity implements View.OnClickL
         });
 
         btnWarehouseMove.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View view) {
                 handleMoveStockArea();
             }
         });
 
         inputEditText.addTextChangedListener(new TextWatcherImpl() {
+            @Override
 protected void onTextChangedSafe(CharSequence text) {
                 String textValue = text == null ? "" : text.toString();
                 if (textValue.length() > 7) {
@@ -166,6 +173,7 @@ protected void onTextChangedSafe(CharSequence text) {
         });
         switchLayout.setOnClickListener(this);
         stockSwitch.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 boolean isChecked = stockSwitch.isChecked();
                 if (isChecked) {
@@ -186,6 +194,7 @@ protected void onTextChangedSafe(CharSequence text) {
 
     }
 
+    @Override
     protected void onResume() {
 //设置为屏幕
         if (getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
@@ -223,6 +232,7 @@ protected void onTextChangedSafe(CharSequence text) {
 
 
                     builder.setOnViewClickListener(new OnDialogViewClickListener() {
+                        @Override
                         public void onViewClick(Dialog dialog, View v, int tag) {
                             switch (tag) {
                                 case CommAlertDialog.TAG_CLICK_LEFT:
@@ -317,6 +327,7 @@ protected void onTextChangedSafe(CharSequence text) {
 
 
 
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         IntentResult result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
         if (result != null) {
@@ -332,12 +343,14 @@ protected void onTextChangedSafe(CharSequence text) {
         }
     }
 
+    @Override
     public void onClick(View view) {
         if (view == switchLayout) {
             stockSwitch.performClick();
         }
     }
 
+    @Override
     public void onBackPressed() {
 //        super.onBackPressed();
         if (fromPickGoods){
@@ -353,6 +366,7 @@ protected void onTextChangedSafe(CharSequence text) {
 
     }
 
+    @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
 
@@ -368,6 +382,7 @@ protected void onTextChangedSafe(CharSequence text) {
             this.requestScanString = requestScanString;
         }
 
+        @Override
         protected Void doInBackground(String... params) {
             BoxItemEntity bi;
             if (!TextUtils.isEmpty(backUpScanCode)){
@@ -380,6 +395,7 @@ protected void onTextChangedSafe(CharSequence text) {
             return null;
         }
 
+        @Override
         protected void onPostExecute(Void result) {
             //tv.setText(fahren + "∞ F");
             if (boxItemEntity != null) {
@@ -423,6 +439,7 @@ protected void onTextChangedSafe(CharSequence text) {
 
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
 
@@ -447,12 +464,14 @@ protected void onTextChangedSafe(CharSequence text) {
         GetIstAsyncTask(String requestScanString) {
             this.requestScanString = requestScanString;
         }
+        @Override
         protected Void doInBackground(String... params) {
             istPlaceEntity = WebServiceUtil.op_Check_Commit_IST_Barcode(requestScanString);
 
             return null;
         }
 
+        @Override
         protected void onPostExecute(Void result) {
             if ((istPlaceEntity != null) && istPlaceEntity.getResult()) {
                 thePlace = istPlaceEntity;
@@ -491,6 +510,7 @@ protected void onTextChangedSafe(CharSequence text) {
             this.selectedList = selectedList;
         }
 
+        @Override
         protected WsResult doInBackground(String... params) {
             WsResult lastResult = null;
             for (int i = 0; i < selectedList.size(); i++) {
@@ -517,6 +537,7 @@ protected void onTextChangedSafe(CharSequence text) {
         }
 
 
+        @Override
         protected void onPostExecute(WsResult result) {
             if (!successList.isEmpty()) {
                 boxitemList.removeAll(successList);
@@ -546,6 +567,7 @@ protected void onTextChangedSafe(CharSequence text) {
             }
         }
 
+        @Override
         protected void onProgressUpdate(Void... values) {
         }
 

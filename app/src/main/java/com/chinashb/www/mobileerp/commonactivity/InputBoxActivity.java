@@ -17,6 +17,7 @@ public class InputBoxActivity extends BaseActivity {
     Button btnOk;
     Button btnCancel;
 
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_input_box_layout);
@@ -37,6 +38,7 @@ public class InputBoxActivity extends BaseActivity {
 
         }
         btnOk.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 String T = etInput.getText().toString();
                 Intent result = new Intent();
@@ -48,6 +50,7 @@ public class InputBoxActivity extends BaseActivity {
         });
 
         btnCancel.setOnClickListener(new View.OnClickListener() {
+            @Override
             public void onClick(View v) {
                 finish();
             }
