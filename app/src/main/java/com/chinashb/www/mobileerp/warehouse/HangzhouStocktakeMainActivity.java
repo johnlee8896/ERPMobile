@@ -3,18 +3,18 @@ package com.chinashb.www.mobileerp.warehouse;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
-import android.app.ProgressDialog;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.AsyncTask;
 import android.os.Bundle;
-import android.os.AsyncTask;
 import android.support.annotation.Nullable;
+import android.text.InputType;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -23,9 +23,6 @@ import com.chinashb.www.mobileerp.BaseActivity;
 import com.chinashb.www.mobileerp.basicobject.WsResult;
 import com.chinashb.www.mobileerp.commonactivity.CustomScannerActivity;
 import com.chinashb.www.mobileerp.funs.WebServiceUtil;
-import com.chinashb.www.mobileerp.plan.PlanCredentialSession;
-import com.chinashb.www.mobileerp.basicobject.WsResult;
-import com.chinashb.www.mobileerp.funs.WebServiceUtil;
 import com.chinashb.www.mobileerp.singleton.UserSingleton;
 import com.chinashb.www.mobileerp.utils.ToastUtil;
 import com.google.zxing.integration.android.IntentIntegrator;
@@ -33,12 +30,6 @@ import com.google.zxing.integration.android.IntentResult;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
-
-import org.json.JSONArray;
-import org.json.JSONObject;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * codex by john 2026-12-15 - 杭州胜华波无纸化盘点 Android 首期工作台。
@@ -58,9 +49,10 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
     private static final int COLOR_LINE = Color.rgb(219, 227, 237);
     private JSONObject taskForScan;
     private boolean taskRequestRunning;
-    private LinearLayout taskContainer;
-    private TextView taskStatusView;
-    private MyTasksAsyncTask myTasksAsyncTask;
+    // 盘点任务凭据仅在当前页面使用，不依赖计划管理，也不写入本地。
+    private String taskAccount;
+    private String taskEncryptedName;
+    private String taskEncryptedPassword;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -91,18 +83,6 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
         content.addView(infoPanel("BU", STOCKTAKE_BU_ID + "  杭州胜华波"));
 
         content.addView(sectionTitle("我的盘点任务"));
-        taskStatusView = new TextView(this);
-        taskStatusView.setTextColor(COLOR_MUTED);
-        taskStatusView.setTextSize(14);
-        taskStatusView.setPadding(0, 0, 0, dip(6));
-        content.addView(taskStatusView);
-
-        taskContainer = new LinearLayout(this);
-        taskContainer.setOrientation(LinearLayout.VERTICAL);
-        content.addView(taskContainer);
-
-        content.addView(sectionTitle("盘点对象"));
-
         content.addView(modeButton("我的任务", "杭州物控仓 · 不停线派发试点", true,
                 v -> requestTaskOperation(1, null, null)));
         content.addView(modeButton(
@@ -134,7 +114,6 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
 
         setContentView(root);
 
-        loadMyTasks();
     }
 
     private View buildTopBar() {
@@ -163,16 +142,7 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
         title.setGravity(Gravity.CENTER);
         topBar.addView(title, new LinearLayout.LayoutParams(0, dip(52), 1f));
 
-        Button refreshButton = new Button(this);
-        refreshButton.setText("刷新");
-        refreshButton.setAllCaps(false);
-        refreshButton.setTextColor(Color.WHITE);
-        refreshButton.setBackgroundColor(Color.TRANSPARENT);
-        refreshButton.setMinWidth(0);
-        refreshButton.setMinHeight(0);
-        refreshButton.setPadding(dip(12), 0, dip(12), 0);
-        refreshButton.setOnClickListener(v -> loadMyTasks());
-        topBar.addView(refreshButton, new LinearLayout.LayoutParams(dip(64), dip(52)));
+        topBar.addView(new View(this), new LinearLayout.LayoutParams(dip(64), dip(52)));
         return topBar;
     }
 
@@ -273,203 +243,10 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
         return view;
     }
 
-    private void loadMyTasks() {
-        if (myTasksAsyncTask != null
-                && myTasksAsyncTask.getStatus() == AsyncTask.Status.RUNNING) {
-            return;
-        }
-        if (taskStatusView != null) {
-            taskStatusView.setText("正在加载我的盘点任务...");
-        }
-        if (taskContainer != null) {
-            taskContainer.removeAllViews();
-        }
-        myTasksAsyncTask = new MyTasksAsyncTask();
-        myTasksAsyncTask.execute();
-    }
-
-    private void showMyTasks(String info) {
-        List<JSONObject> tasks = parseTasks(info);
-        if (taskContainer == null) {
-            return;
-        }
-        taskContainer.removeAllViews();
-        if (tasks.isEmpty()) {
-            if (taskStatusView != null) {
-                taskStatusView.setText("当前没有待处理的盘点任务");
-            }
-            taskContainer.addView(modeButton(
-                    "暂无任务",
-                    "请确认网页端已完成派工，或点击右上角刷新",
-                    false,
-                    v -> ToastUtil.showFailureShort("当前没有可进入的盘点任务")));
-            return;
-        }
-        if (taskStatusView != null) {
-            taskStatusView.setText("共 " + tasks.size() + " 个任务");
-        }
-        for (JSONObject task : tasks) {
-            taskContainer.addView(buildTaskCard(task));
-        }
-    }
-
-    private List<JSONObject> parseTasks(String info) {
-        List<JSONObject> tasks = new ArrayList<>();
-        if (info == null || info.trim().isEmpty()) {
-            return tasks;
-        }
-        try {
-            String value = info.trim();
-            if (value.startsWith("[")) {
-                JSONArray array = new JSONArray(value);
-                for (int i = 0; i < array.length(); i++) {
-                    JSONObject task = array.optJSONObject(i);
-                    if (task != null) {
-                        tasks.add(task);
-                    }
-                }
-                return tasks;
-            }
-
-            JSONObject root = new JSONObject(value);
-            JSONArray array = root.optJSONArray("Tasks");
-            if (array == null) {
-                array = root.optJSONArray("Data");
-            }
-            if (array != null) {
-                for (int i = 0; i < array.length(); i++) {
-                    JSONObject task = array.optJSONObject(i);
-                    if (task != null) {
-                        tasks.add(task);
-                    }
-                }
-            }
-        } catch (Exception ignored) {
-        }
-        return tasks;
-    }
-
-    private View buildTaskCard(final JSONObject task) {
-        String taskId = firstValue(task, "Task_ID", "TaskId", "ID");
-        String planId = firstValue(task, "Plan_ID", "PlanId");
-        String warehouseName = firstValue(task, "WarehouseName", "Warehouse_Name", "Warehouse");
-        String areaName = firstValue(task, "Area", "AreaName", "LocationName");
-        String role = firstValue(task, "Role", "TaskRole");
-        String visibility = firstValue(task, "Visibility", "CountVisibility");
-        String status = firstValue(task, "Status", "TaskStatus");
-
-        String title = "任务 " + taskId;
-        StringBuilder subtitle = new StringBuilder();
-        appendTaskLine(subtitle, "方案", planId);
-        appendTaskLine(subtitle, "仓库", warehouseName);
-        appendTaskLine(subtitle, "责任区", areaName);
-        appendTaskLine(subtitle, "角色", formatRole(role));
-        appendTaskLine(subtitle, "模式", formatVisibility(visibility));
-        appendTaskLine(subtitle, "状态", status);
-
-        return modeButton(title, subtitle.toString(), true, v -> openTask(task));
-    }
-
-    private void openTask(JSONObject task) {
-        String objectType = firstValue(task, "Object", "TaskType", "StocktakeObject");
-        if ("LINE".equalsIgnoreCase(objectType) || "K3_ONLY".equalsIgnoreCase(objectType)) {
-            ToastUtil.showFailureShort("线边仓任务尚未接入，请等待金蝶代理接口");
-            return;
-        }
-        if ("WIP".equalsIgnoreCase(objectType) || "WIP_PRODUCT".equalsIgnoreCase(objectType)) {
-            ToastUtil.showFailureShort("在产品任务尚未接入，请等待 WipSave 接口");
-            return;
-        }
-        Intent intent = new Intent(this, StockCheckPartInvCommonNewActivity.class);
-        intent.putExtra("Hangzhou_Mode", true);
-        intent.putExtra("Hangzhou_Task_ID", firstValue(task, "Task_ID", "TaskId", "ID"));
-        intent.putExtra("Hangzhou_Plan_ID", firstValue(task, "Plan_ID", "PlanId"));
-        startActivity(intent);
-    }
-
-    private void appendTaskLine(StringBuilder builder, String label, String value) {
-        if (value == null || value.trim().isEmpty()) {
-            return;
-        }
-        if (builder.length() > 0) {
-            builder.append("\n");
-        }
-        builder.append(label).append("：").append(value.trim());
-    }
-
-    private String formatRole(String role) {
-        if ("REVIEW".equalsIgnoreCase(role) || "1".equals(role)) {
-            return "复核";
-        }
-        return "初盘";
-    }
-
-    private String formatVisibility(String visibility) {
-        if ("BLIND".equalsIgnoreCase(visibility) || "1".equals(visibility)) {
-            return "暗盘";
-        }
-        return "明盘";
-    }
-
-    private String firstValue(JSONObject object, String... names) {
-        if (object == null) {
-            return "";
-        }
-        for (String name : names) {
-            String value = object.optString(name, "");
-            if (!value.trim().isEmpty()) {
-                return value.trim();
-            }
-        }
-        return "";
-    }
-
     private void openMaterialWarehouseCount() {
         Intent intent = new Intent(this, StockCheckPartInvCommonNewActivity.class);
         intent.putExtra("Hangzhou_Mode", true);
         startActivity(intent);
-    }
-
-    private class MyTasksAsyncTask extends AsyncTask<Void, Void, WsResult> {
-        private ProgressDialog progressDialog;
-
-        @Override
-        protected void onPreExecute() {
-            super.onPreExecute();
-            progressDialog = new ProgressDialog(HangzhouStocktakeMainActivity.this);
-            progressDialog.setMessage("正在加载我的盘点任务...");
-            progressDialog.setCancelable(false);
-            progressDialog.show();
-        }
-
-        @Override
-        protected WsResult doInBackground(Void... params) {
-            try {
-                JSONObject json = new JSONObject();
-                json.put("Page", 1);
-                json.put("Status", "OPEN");
-                return WebServiceUtil.op_Hangzhou_Stocktake_MyTasks(json.toString());
-            } catch (Exception e) {
-                return null;
-            }
-        }
-
-        @Override
-        protected void onPostExecute(WsResult result) {
-            super.onPostExecute(result);
-            if (progressDialog != null && progressDialog.isShowing()) {
-                progressDialog.dismiss();
-            }
-            myTasksAsyncTask = null;
-            if (result == null || !result.getResult()) {
-                if (taskStatusView != null) {
-                    taskStatusView.setText("加载失败，请点击右上角刷新");
-                }
-                ToastUtil.showFailureShort(result == null ? "网络请求失败" : result.getErrorInfo());
-                return;
-            }
-            showMyTasks(result.getInfo());
-        }
     }
 
     @Override
@@ -486,16 +263,59 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
         }
     }
 
+    private void promptTaskPassword(String account, int page, JSONObject task, String barcode) {
+        LinearLayout field = new LinearLayout(this);
+        field.setPadding(dip(24), 0, dip(24), 0);
+        EditText passwordInput = new EditText(this);
+        passwordInput.setHint("EOS 登录密码");
+        passwordInput.setSingleLine(true);
+        passwordInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        passwordInput.setSaveEnabled(false);
+        field.addView(passwordInput, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("验证杭州盘点身份")
+                .setMessage("当前账号：" + account)
+                .setView(field)
+                .setNegativeButton("取消", null)
+                .setPositiveButton("验证", null)
+                .create();
+        dialog.setOnDismissListener(window -> passwordInput.getText().clear());
+        dialog.setOnShowListener(window -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            if (passwordInput.length() == 0) {
+                passwordInput.setError("请输入 EOS 登录密码");
+                return;
+            }
+            String encryptedName = WebServiceUtil.encryptPlanLoginValue(account);
+            String encryptedPassword = WebServiceUtil.encryptPlanLoginValue(passwordInput.getText().toString());
+            if (TextUtils.isEmpty(encryptedName) || TextUtils.isEmpty(encryptedPassword)) {
+                passwordInput.setError("无法准备身份验证，请重新输入");
+                return;
+            }
+            taskAccount = account;
+            taskEncryptedName = encryptedName;
+            taskEncryptedPassword = encryptedPassword;
+            dialog.dismiss();
+            requestTaskOperation(page, task, barcode);
+        }));
+        dialog.show();
+    }
+
     private void requestTaskOperation(int page, JSONObject task, String barcode) {
         if (taskRequestRunning) {
             return;
         }
-        String name = PlanCredentialSession.getEncryptedHrName();
-        String password = PlanCredentialSession.getEncryptedPw();
-        if (TextUtils.isEmpty(name) || TextUtils.isEmpty(password)) {
-            ToastUtil.showFailureLong("请重新登录后查询杭州盘点任务");
+        String account = UserSingleton.get().getHRName();
+        if (TextUtils.isEmpty(account)) {
+            ToastUtil.showFailureLong("手机未取得当前账号，请先登录 EOS");
             return;
         }
+        if (!account.equals(taskAccount) || TextUtils.isEmpty(taskEncryptedPassword)) {
+            promptTaskPassword(account, page, task, barcode);
+            return;
+        }
+        String name = taskEncryptedName;
+        String password = taskEncryptedPassword;
         taskRequestRunning = true;
         new AsyncTask<Void, Void, JSONObject>() {
             private String failure;
@@ -534,6 +354,14 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
                     return;
                 }
                 if (result == null) {
+                    if (failure != null && failure.contains("盘点身份验证失败")) {
+                        taskAccount = null;
+                        taskEncryptedName = null;
+                        taskEncryptedPassword = null;
+                        failure = "账号验证失败，请重新点「我的任务」并核对 EOS 密码";
+                    } else if (failure != null && failure.contains("受保护的内网")) {
+                        failure = "当前服务连接未通过传输校验，请连接公司内网或使用已配置的 HTTPS 服务地址";
+                    }
                     ToastUtil.showFailureLong(failure);
                 } else if (task == null) {
                     showMyTasks(result, page);
