@@ -115,7 +115,6 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     private Button advancedResultButton;
     private Button advancedCloseJobButton;
     private Button advancedReopenButton;
-    private Button advancedManualItemButton;
     private Button advancedCorrectButton;
     private Button advancedVoidButton;
     private Button advancedRefreshLocationButton;
@@ -184,6 +183,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_stock_check_part_inv);
         bindView();
+        addMaterialEntryControls();
         setButtonClick();
         getExtras();
         addTopControls();
@@ -599,6 +599,24 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         });
     }
 
+    private void addMaterialEntryControls() {
+        // 共用旧布局只在新版页面重排。扫物料和无标签录入放在扫码输入框下方。
+        LinearLayout scanButtons = (LinearLayout) btnScanItem.getParent();
+        LinearLayout inputSection = (LinearLayout) inputEditText.getParent();
+        scanButtons.removeView(btnScanItem);
+
+        LinearLayout itemActions = new LinearLayout(this);
+        itemActions.setOrientation(LinearLayout.HORIZONTAL);
+        itemActions.addView(btnScanItem, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        Button manualItemButton = createSmallButton("输入 Item_ID", v -> showItemSearchDialog());
+        manualItemButton.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, btnScanItem.getTextSize());
+        itemActions.addView(manualItemButton);
+        inputSection.addView(itemActions, inputSection.indexOfChild(inputEditText) + 1,
+                new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT));
+    }
+
     private void addTopControls() {
         android.view.ViewGroup root = (android.view.ViewGroup) titleLayoutManagerView.getParent();
         LinearLayout panel = new LinearLayout(this);
@@ -623,6 +641,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
 
         tvInventorySession = new TextView(this);
         tvInventorySession.setPadding(8, 8, 8, 4);
+        allowCompleteJobName(tvInventorySession);
         tvInventorySession.setText("未选择盘点作业/表");
         panel.addView(tvInventorySession);
 
@@ -712,8 +731,6 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         LinearLayout row3 = new LinearLayout(this);
         row3.setOrientation(LinearLayout.HORIZONTAL);
         row3.setGravity(android.view.Gravity.CENTER);
-        advancedManualItemButton = createSmallButton("输入 Item_ID", v -> showItemSearchDialog());
-        row3.addView(advancedManualItemButton);
         advancedCorrectButton = createSmallButton("更正记录", v -> showCorrectDialog());
         row3.addView(advancedCorrectButton);
         advancedVoidButton = createSmallButton("作废记录", v -> showVoidDialog());
@@ -766,9 +783,6 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         }
         if (advancedReopenButton != null) {
             advancedReopenButton.setVisibility(isLargeCount ? View.VISIBLE : View.GONE);
-        }
-        if (advancedManualItemButton != null) {
-            advancedManualItemButton.setVisibility(View.VISIBLE);
         }
         if (advancedCorrectButton != null) {
             advancedCorrectButton.setVisibility(isLargeCount ? View.VISIBLE : View.GONE);
@@ -1464,7 +1478,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             String modeSuffix = countCategory == 1
                     ? (shouldScanTaskCodeForCurrentMode() ? " 需扫任务码" : " 免扫任务码")
                     : "";
-            tvInventorySession.setText("作业：" + countSessionName + " 表：" + ciId
+            tvInventorySession.setText("作业：" + countSessionName + "\n盘点表：" + ciId
                     + (purpose == 0 ? " 正常盘点" : " 复核")
                     + modeSuffix);
         } else if (countSessionId > 0) {
@@ -1472,6 +1486,12 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         } else {
             tvInventorySession.setText("未选择盘点作业/表");
         }
+    }
+
+    private void allowCompleteJobName(TextView view) {
+        view.setSingleLine(false);
+        view.setMaxLines(Integer.MAX_VALUE);
+        view.setEllipsize(null);
     }
 
     private boolean shouldUseBindTaskFlow() {
@@ -2577,7 +2597,8 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             name = new TextView(getContext());
             name.setTextSize(16);
             name.setTypeface(null, Typeface.BOLD);
-            labels.addView(name);
+            allowCompleteJobName(name);
+            labels.addView(name, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
             detail = new TextView(getContext());
             detail.setTextSize(13);
             detail.setPadding(0, pickerDp(3), 0, 0);
