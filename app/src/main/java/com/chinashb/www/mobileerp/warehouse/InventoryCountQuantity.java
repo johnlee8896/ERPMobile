@@ -1,0 +1,51 @@
+package com.chinashb.www.mobileerp.warehouse;
+
+import java.math.BigDecimal;
+
+/** The operator supplies package count, per-package quantity and/or loose units. */
+final class InventoryCountQuantity {
+    final int packageCount;
+    final BigDecimal perPackage;
+    final BigDecimal loose;
+    final BigDecimal total;
+
+    private InventoryCountQuantity(int packageCount, BigDecimal perPackage, BigDecimal loose) {
+        this.packageCount = packageCount;
+        this.perPackage = perPackage;
+        this.loose = loose;
+        this.total = BigDecimal.valueOf(packageCount).multiply(perPackage).add(loose).stripTrailingZeros();
+    }
+
+    static InventoryCountQuantity fromInput(String packageCount, String perPackage, String loose) {
+        String packages = packageCount.trim();
+        String per = perPackage.trim();
+        String pieces = loose.trim();
+        if (packages.isEmpty() && per.isEmpty() && pieces.isEmpty()) {
+            throw new IllegalArgumentException("请手工填写整箱数量和每箱数量，或填写散件数");
+        }
+        if (packages.isEmpty() != per.isEmpty()) {
+            throw new IllegalArgumentException("整箱数和每箱数量请一起填写；没有整箱时只填散件数");
+        }
+        try {
+            int n = packages.isEmpty() ? 0 : Integer.parseInt(packages);
+            BigDecimal pn = decimal(per);
+            BigDecimal dq = decimal(pieces);
+            if (n < 0 || pn.signum() < 0 || dq.signum() < 0) {
+                throw new IllegalArgumentException("盘点数量不能为负数");
+            }
+            return new InventoryCountQuantity(n, pn, dq);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("整箱数必须是整数，请核对每箱数量和散件数");
+        }
+    }
+
+    private static BigDecimal decimal(String text) {
+        if (text.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+        if (!text.matches("[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)")) {
+            throw new NumberFormatException();
+        }
+        return new BigDecimal(text);
+    }
+}
