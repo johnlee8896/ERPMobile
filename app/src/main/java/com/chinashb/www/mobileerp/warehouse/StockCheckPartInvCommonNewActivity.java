@@ -184,6 +184,8 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     // 记住本页同一张表最近校验通过的库位码，不沿用上一任务的单元、版本或权限。
     private String injectionLocationBarcode = "";
     private String injectionLocationName = "";
+    // 只比较本页已完成的同表任务；扫码或确认后尚未提交，不能作为下一次的基准。
+    private int lastCompletedTaskNo;
     private String lastProcessedBarcode;
     private long lastProcessedBarcodeTime;
     private int savedItemCountInLocation;
@@ -448,6 +450,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         outState.putInt("compareMode", compareMode);
         outState.putBoolean("canInput", canInput);
         outState.putString("taskFirstSheetName", taskFirstSheetName);
+        outState.putInt("lastCompletedTaskNo", lastCompletedTaskNo);
         outState.putString("injectionLocationBarcode", injectionLocationBarcode);
         outState.putString("injectionLocationName", injectionLocationName);
         outState.putLong("istId", istId);
@@ -480,6 +483,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         countSessionName = savedInstanceState.getString("countSessionName", "");
         ciId = savedInstanceState.getLong("ciId", 0);
         taskFirstSheetName = savedInstanceState.getString("taskFirstSheetName", "");
+        lastCompletedTaskNo = savedInstanceState.getInt("lastCompletedTaskNo", 0);
         if (injectionStocktake && ciId > 0) {
             injectionLocationBarcode = savedInstanceState.getString("injectionLocationBarcode", "");
             injectionLocationName = savedInstanceState.getString("injectionLocationName", "");
@@ -1119,7 +1123,40 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             return;
         }
         inputEditText.setText("");
+        if (usesTaskFirstEntry() && lastCompletedTaskNo > 0 && showTaskGapIfNeeded(barcode)) {
+            return;
+        }
         new TaskLabelResolveAsyncTask().execute(barcode);
+    }
+
+    // 任务号是表内序号。5→8 提示跳过 6－7；回扫 4 或连续扫 6 不提示。
+    private boolean showTaskGapIfNeeded(String barcode) {
+        try {
+            JSONObject task = parseTaskCode(barcode);
+            if (task == null || task.optLong("LabelCI_ID") != ciId) {
+                return false;
+            }
+            int nextTaskNo = task.optInt("No");
+            if ((long) nextTaskNo - lastCompletedTaskNo <= 1) {
+                return false;
+            }
+            int firstSkipped = lastCompletedTaskNo + 1;
+            int lastSkipped = nextTaskNo - 1;
+            String skipped = firstSkipped == lastSkipped ? String.valueOf(firstSkipped)
+                    : firstSkipped + " 至 " + lastSkipped;
+            new AlertDialog.Builder(this)
+                    .setTitle("任务号不连续")
+                    .setMessage("当前任务号：" + nextTaskNo + "\n上一完成任务号：" + lastCompletedTaskNo
+                            + "\n本机跳过的任务号：" + skipped + "\n\n这些任务也可能已由同事完成。")
+                    .setPositiveButton("继续", (dialog, which) -> new TaskLabelResolveAsyncTask().execute(barcode))
+                    .setNegativeButton("取消", (dialog, which) -> resumeFirstTaskScan())
+                    .setOnCancelListener(dialog -> resumeFirstTaskScan())
+                    .show();
+            return true;
+        } catch (JSONException | NumberFormatException e) {
+            // 无法读出表内号时交给原任务码处理，不凭一个数字猜测跳号。
+            return false;
+        }
     }
 
     private void selectItem(JSONObject item) {
@@ -3427,6 +3464,9 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 }
                 locationStateVersion = status.optString("StateVersion", locationStateVersion);
                 ToastUtil.showSuccessShort(countCategory == 1 ? "本任务已完成" : "完成库位成功");
+                if (usesTaskFirstEntry() && countCategory == 1 && purpose == 0 && taskNo > 0) {
+                    lastCompletedTaskNo = taskNo;
+                }
                 resetAllAfterComplete();
                 if (countCategory == 1) {
                     labelCiId = 0;
