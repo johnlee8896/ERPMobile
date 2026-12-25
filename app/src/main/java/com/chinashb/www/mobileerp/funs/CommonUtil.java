@@ -62,6 +62,7 @@ public class CommonUtil {
 //    }
 
     public static void doLogout(Activity activity){
+        UserSingleton.get().setHangzhouStocktakeSession(null, null);
         MobileFeaturePermissionStore.clear(UserSingleton.get().getHRID());
         Intent intent = new Intent();
         intent.setClass(activity, LoginActivity.class);

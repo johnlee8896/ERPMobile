@@ -21,6 +21,9 @@ public class UserSingleton {
     private UserInfoEntity userInfo;
     private int HRID;
     private String HRName;
+    // 杭州盘点票据仅在当前手机登录周期的内存中保留。
+    private String hangzhouStocktakeToken;
+    private String hangzhouStocktakeError;
     private String HRNO;
     private String HR_IDCardNO;
     private boolean stockPermit = false;
@@ -40,6 +43,9 @@ public class UserSingleton {
     }
 
     public UserSingleton setTestEnvironment(boolean testEnvironment) {
+        if (this.testEnvironment != testEnvironment) {
+            setHangzhouStocktakeSession(null, null);
+        }
         this.testEnvironment = testEnvironment;
         return this;
     }
@@ -57,6 +63,9 @@ public class UserSingleton {
     }
 
     public void setCurrentInnerNetLink(boolean currentInnerNetLink) {
+        if (isCurrentInnerNetLink != currentInnerNetLink) {
+            setHangzhouStocktakeSession(null, null);
+        }
         isCurrentInnerNetLink = currentInnerNetLink;
     }
 
@@ -124,8 +133,24 @@ public class UserSingleton {
     }
 
     public UserSingleton setHRID(int HRID) {
+        if (this.HRID != HRID) {
+            setHangzhouStocktakeSession(null, null);
+        }
         this.HRID = HRID;
         return this;
+    }
+
+    public void setHangzhouStocktakeSession(String token, String error) {
+        hangzhouStocktakeToken = token;
+        hangzhouStocktakeError = error;
+    }
+
+    public String getHangzhouStocktakeToken() {
+        return hangzhouStocktakeToken;
+    }
+
+    public String getHangzhouStocktakeError() {
+        return hangzhouStocktakeError;
     }
 
     public HashMap<Integer, String> getDepartmentMap() {

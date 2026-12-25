@@ -31,11 +31,12 @@ import com.google.zxing.integration.android.IntentResult;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.UUID;
+
 /**
  * codex by john 2026-12-15 - 杭州胜华波无纸化盘点 Android 首期工作台。
  *
- * 物控管理仓复用现有 V3 盘点接口；线边仓与在产品依赖方案、临时位、金蝶代理等
- * 尚未发布的服务端能力，本页先明确入口与状态，避免现场误操作。
+ * 物控管理仓保留原 V3 入口；杭州各类任务走同一个服务端接口。
  */
 public class HangzhouStocktakeMainActivity extends BaseActivity {
     // 杭州入口固定业务范围；登录人仍由服务端校验是否有该范围的盘点权限。
@@ -49,10 +50,8 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
     private static final int COLOR_LINE = Color.rgb(219, 227, 237);
     private JSONObject taskForScan;
     private boolean taskRequestRunning;
-    // 盘点任务凭据仅在当前页面使用，不依赖计划管理，也不写入本地。
-    private String taskAccount;
-    private String taskEncryptedName;
-    private String taskEncryptedPassword;
+    // 当前扫码所选任务分类，回调时仍须由服务器核对方案和区域。
+    private String taskModeForScan;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -84,7 +83,7 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
 
         content.addView(sectionTitle("我的盘点任务"));
         content.addView(modeButton("我的任务", "杭州物控仓 · 不停线派发试点", true,
-                v -> requestTaskOperation(1, null, null)));
+                v -> requestTaskOperation(1, "", null, null)));
         content.addView(modeButton(
                 "物控管理仓",
                 "EOS 零件账 + 金蝶三方核对",
@@ -92,14 +91,14 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
                 v -> openMaterialWarehouseCount()));
         content.addView(modeButton(
                 "车间线边仓",
-                "仅金蝶账两方核对，等待 EOS 金蝶代理接口",
-                false,
-                v -> ToastUtil.showFailureShort("线边仓服务端接口尚未发布")));
+                "线边仓待办与区域核对",
+                true,
+                v -> openCaptureTasks("LINE")));
         content.addView(modeButton(
-                "在产品",
-                "暗盘登记产品、工序和数量，等待方案与 WipSave 接口",
-                false,
-                v -> ToastUtil.showFailureShort("在产品服务端接口尚未发布")));
+                "在制品",
+                "在制品待办与区域核对",
+                true,
+                v -> openCaptureTasks("WIP")));
 
         content.addView(sectionTitle("杭州方案关键规则"));
         content.addView(rulePanel(new String[]{
@@ -257,65 +256,24 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
             return;
         }
         JSONObject task = taskForScan;
+        String mode = taskModeForScan;
         taskForScan = null;
+        taskModeForScan = null;
         if (task != null && !TextUtils.isEmpty(result.getContents())) {
-            requestTaskOperation(1, task, result.getContents().trim());
+            requestTaskOperation(1, mode, task, result.getContents().trim());
         }
     }
 
-    private void promptTaskPassword(String account, int page, JSONObject task, String barcode) {
-        LinearLayout field = new LinearLayout(this);
-        field.setPadding(dip(24), 0, dip(24), 0);
-        EditText passwordInput = new EditText(this);
-        passwordInput.setHint("EOS 登录密码");
-        passwordInput.setSingleLine(true);
-        passwordInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        passwordInput.setSaveEnabled(false);
-        field.addView(passwordInput, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("验证杭州盘点身份")
-                .setMessage("当前账号：" + account)
-                .setView(field)
-                .setNegativeButton("取消", null)
-                .setPositiveButton("验证", null)
-                .create();
-        dialog.setOnDismissListener(window -> passwordInput.getText().clear());
-        dialog.setOnShowListener(window -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            if (passwordInput.length() == 0) {
-                passwordInput.setError("请输入 EOS 登录密码");
-                return;
-            }
-            String encryptedName = WebServiceUtil.encryptPlanLoginValue(account);
-            String encryptedPassword = WebServiceUtil.encryptPlanLoginValue(passwordInput.getText().toString());
-            if (TextUtils.isEmpty(encryptedName) || TextUtils.isEmpty(encryptedPassword)) {
-                passwordInput.setError("无法准备身份验证，请重新输入");
-                return;
-            }
-            taskAccount = account;
-            taskEncryptedName = encryptedName;
-            taskEncryptedPassword = encryptedPassword;
-            dialog.dismiss();
-            requestTaskOperation(page, task, barcode);
-        }));
-        dialog.show();
-    }
-
-    private void requestTaskOperation(int page, JSONObject task, String barcode) {
+    private void requestTaskOperation(int page, String mode, JSONObject task, String barcode) {
         if (taskRequestRunning) {
             return;
         }
-        String account = UserSingleton.get().getHRName();
-        if (TextUtils.isEmpty(account)) {
-            ToastUtil.showFailureLong("手机未取得当前账号，请先登录 EOS");
+        String token = UserSingleton.get().getHangzhouStocktakeToken();
+        if (TextUtils.isEmpty(token)) {
+            String error = UserSingleton.get().getHangzhouStocktakeError();
+            ToastUtil.showFailureLong(TextUtils.isEmpty(error) ? "请退出并使用 EOS 账号密码登录一次" : error);
             return;
         }
-        if (!account.equals(taskAccount) || TextUtils.isEmpty(taskEncryptedPassword)) {
-            promptTaskPassword(account, page, task, barcode);
-            return;
-        }
-        String name = taskEncryptedName;
-        String password = taskEncryptedPassword;
         taskRequestRunning = true;
         new AsyncTask<Void, Void, JSONObject>() {
             private String failure;
@@ -325,18 +283,24 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
                 try {
                     JSONObject query = new JSONObject();
                     query.put("Bu_ID", STOCKTAKE_BU_ID);
-                    int warehouseId = task == null ? loadPilotWarehouse() : task.getInt("Warehouse_ID");
-                    query.put("Warehouse_ID", warehouseId);
+                    if (!TextUtils.isEmpty(mode)) {
+                        query.put("CaptureMode", mode);
+                    }
+                    if (task != null) {
+                        query.put("Warehouse_ID", task.getInt("Warehouse_ID"));
+                    } else if (TextUtils.isEmpty(mode)) {
+                        query.put("Warehouse_ID", loadPilotWarehouse());
+                    }
                     WsResult reply;
                     if (task == null) {
                         query.put("Page", page);
-                        reply = WebServiceUtil.queryHangzhouStocktakeTasks(name, password, query.toString());
+                        reply = WebServiceUtil.callHangzhouStocktake("MyTasks", token, query.toString());
                     } else {
                         query.put("Plan_ID", task.getString("Plan_ID"));
                         query.put("Task_ID", task.getString("Task_ID"));
                         query.put("PlanVersion", task.getInt("PlanVersion"));
                         query.put("LocationBarcode", barcode);
-                        reply = WebServiceUtil.verifyHangzhouStocktakeLocation(name, password, query.toString());
+                        reply = WebServiceUtil.callHangzhouStocktake("ResolveContext", token, query.toString());
                     }
                     return readTaskReply(reply);
                 } catch (IllegalStateException e) {
@@ -350,23 +314,177 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
             @Override
             protected void onPostExecute(JSONObject result) {
                 taskRequestRunning = false;
-                if (isFinishing() || isDestroyed()) {
+                if (isFinishing() || isDestroyed()
+                        || !token.equals(UserSingleton.get().getHangzhouStocktakeToken())) {
                     return;
                 }
                 if (result == null) {
-                    if (failure != null && failure.contains("盘点身份验证失败")) {
-                        taskAccount = null;
-                        taskEncryptedName = null;
-                        taskEncryptedPassword = null;
-                        failure = "账号验证失败，请重新点「我的任务」并核对 EOS 密码";
+                    if (failure != null && failure.contains("盘点登录状态已失效")) {
+                        UserSingleton.get().setHangzhouStocktakeSession(null, failure);
                     } else if (failure != null && failure.contains("受保护的内网")) {
                         failure = "当前服务连接未通过传输校验，请连接公司内网或使用已配置的 HTTPS 服务地址";
                     }
                     ToastUtil.showFailureLong(failure);
                 } else if (task == null) {
-                    showMyTasks(result, page);
+                    showMyTasks(result, page, mode);
+                } else if (result.optBoolean("CanInput")) {
+                    showCaptureForm(mode, task, barcode);
                 } else if (result.optBoolean("LocationVerified")) {
                     ToastUtil.showSuccessShort("区域已核对：" + result.optString("Area", ""));
+                }
+            }
+        }.execute();
+    }
+
+    // 暂存请求按站点、登录人、对象隔离；只记业务请求，不记票据或密码。
+    private String pendingCaptureKey(String mode) {
+        UserSingleton user = UserSingleton.get();
+        return "pending_" + user.getHRID() + "_" + user.isTestEnvironment() + "_" + mode;
+    }
+
+    private void openCaptureTasks(String mode) {
+        String key = pendingCaptureKey(mode);
+        String pending = getPreferences(MODE_PRIVATE).getString(key, "");
+        if (!TextUtils.isEmpty(pending)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("上次暂存尚未确认")
+                    .setMessage("核对后才能继续登记，避免同一笔实盘重复写入。")
+                    .setNegativeButton("关闭", null)
+                    .setPositiveButton("核对并重试", (dialog, which) -> submitCapture(mode, key, pending))
+                    .show();
+            return;
+        }
+        requestTaskOperation(1, mode, null, null);
+    }
+
+    private void showCaptureForm(String mode, JSONObject task, String barcode) {
+        boolean line = "LINE".equals(mode);
+        LinearLayout fields = new LinearLayout(this);
+        fields.setOrientation(LinearLayout.VERTICAL);
+        fields.setPadding(dip(24), 0, dip(24), dip(10));
+        int number = InputType.TYPE_CLASS_NUMBER;
+        EditText item = captureField(fields, line ? "金蝶物料编码" : "产品 ID",
+                line ? InputType.TYPE_CLASS_TEXT : number);
+        EditText detail = captureField(fields, line ? "批次（无批次可留空）" : "工序 ID",
+                line ? InputType.TYPE_CLASS_TEXT : number);
+        EditText qty = captureField(fields, "实盘数量", number | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        EditText unit = captureField(fields, "单位", InputType.TYPE_CLASS_TEXT);
+        ScrollView scroller = new ScrollView(this);
+        scroller.addView(fields);
+        AlertDialog form = new AlertDialog.Builder(this)
+                .setTitle(line ? "线边仓实盘暂存" : "在制品实盘暂存")
+                .setMessage(task.optString("Area"))
+                .setView(scroller)
+                .setNegativeButton("取消", null)
+                .setPositiveButton("暂存", null)
+                .create();
+        form.setOnShowListener(window -> form.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String itemValue = item.getText().toString().trim();
+            String detailValue = detail.getText().toString().trim();
+            String qtyValue = qty.getText().toString().trim().replace(',', '.');
+            String unitValue = unit.getText().toString().trim();
+            try {
+                if (!qtyValue.matches("[0-9]{1,13}(\\.[0-9]{1,6})?")
+                        || new java.math.BigDecimal(qtyValue).signum() <= 0) {
+                    qty.setError("填写大于零、最多六位小数的数量");
+                    return;
+                }
+                if (unitValue.isEmpty() || unitValue.length() > 32) {
+                    unit.setError("请填写正确单位");
+                    return;
+                }
+                JSONObject query = new JSONObject();
+                query.put("Request_ID", UUID.randomUUID().toString());
+                query.put("Bu_ID", STOCKTAKE_BU_ID);
+                query.put("Warehouse_ID", task.getInt("Warehouse_ID"));
+                query.put("Plan_ID", task.getString("Plan_ID"));
+                query.put("Task_ID", task.getString("Task_ID"));
+                query.put("PlanVersion", task.getInt("PlanVersion"));
+                query.put("LocationBarcode", barcode);
+                query.put("Qty", qtyValue);
+                query.put("UnitCode", unitValue);
+                if (line) {
+                    if (itemValue.isEmpty() || itemValue.length() > 64 || detailValue.length() > 80) {
+                        item.setError("请核对物料编码和批次");
+                        return;
+                    }
+                    query.put("KisMaterialCode", itemValue);
+                    if (!detailValue.isEmpty()) {
+                        query.put("LotNo", detailValue);
+                    }
+                } else {
+                    int product = Integer.parseInt(itemValue);
+                    int process = Integer.parseInt(detailValue);
+                    if (product <= 0 || process <= 0) {
+                        detail.setError("产品和工序必须是正整数 ID");
+                        return;
+                    }
+                    query.put("Product_ID", product);
+                    query.put("Process_ID", process);
+                }
+                String key = pendingCaptureKey(mode);
+                String pending = query.toString();
+                if (!getPreferences(MODE_PRIVATE).edit().putString(key, pending).commit()) {
+                    ToastUtil.showFailureLong("未能保存请求编号，暂未发送");
+                    return;
+                }
+                form.dismiss();
+                submitCapture(mode, key, pending);
+            } catch (NumberFormatException e) {
+                detail.setError("请核对产品和工序 ID");
+            } catch (org.json.JSONException e) {
+                ToastUtil.showFailureLong("任务信息不完整，请刷新后重扫");
+            }
+        }));
+        form.show();
+    }
+
+    private EditText captureField(LinearLayout fields, String hint, int inputType) {
+        EditText field = new EditText(this);
+        field.setHint(hint);
+        field.setSingleLine(true);
+        field.setInputType(inputType);
+        fields.addView(field, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        return field;
+    }
+
+    private void submitCapture(String mode, String key, String pending) {
+        String token = UserSingleton.get().getHangzhouStocktakeToken();
+        if (taskRequestRunning || TextUtils.isEmpty(token)) {
+            if (TextUtils.isEmpty(token)) {
+                ToastUtil.showFailureLong("请重新登录 EOS 后核对上次暂存");
+            }
+            return;
+        }
+        taskRequestRunning = true;
+        String action = "LINE".equals(mode) ? "LineSave" : "WipSave";
+        new AsyncTask<Void, Void, WsResult>() {
+            @Override
+            protected WsResult doInBackground(Void... params) {
+                return WebServiceUtil.callHangzhouStocktake(action, token, pending);
+            }
+
+            @Override
+            protected void onPostExecute(WsResult reply) {
+                taskRequestRunning = false;
+                boolean confirmed = reply.getResult() && reply.getID() != null && reply.getID() > 0;
+                if (confirmed || "CaptureNotWritten".equals(reply.getInfo())) {
+                    // 即便 Activity 已离开，也应收掉已确认的原请求，不影响其他账号或后续请求。
+                    android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
+                    if (pending.equals(prefs.getString(key, ""))) {
+                        prefs.edit().remove(key).apply();
+                    }
+                }
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (confirmed) {
+                    ToastUtil.showSuccessShort("已暂存，待核对。编号：" + reply.getID());
+                } else if ("CaptureNotWritten".equals(reply.getInfo())) {
+                    ToastUtil.showFailureLong(reply.getErrorInfo());
+                } else {
+                    ToastUtil.showFailureLong(reply.getErrorInfo() + "。已保留原请求，可从本入口核对重试。");
                 }
             }
         }.execute();
@@ -399,7 +517,7 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
         return new JSONObject(reply.getInfo());
     }
 
-    private void showMyTasks(JSONObject result, int page) {
+    private void showMyTasks(JSONObject result, int page, String mode) {
         JSONArray tasks = result.optJSONArray("Tasks");
         if (tasks == null) {
             ToastUtil.showFailureLong("服务未返回任务列表");
@@ -415,11 +533,17 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
                         + ("INITIAL_PENDING".equals(task.optString("PolicyCode")) ? " · 初盘未完成" : " · 待扫区域");
             }
         }
+        String title = "我的任务";
+        if ("LINE".equals(mode)) {
+            title = "车间线边仓";
+        } else if ("WIP".equals(mode)) {
+            title = "在制品";
+        }
         AlertDialog.Builder dialog = new AlertDialog.Builder(this)
-                .setTitle("我的任务 · 第 " + page + " 页")
+                .setTitle(title + " · 第 " + page + " 页")
                 .setNegativeButton(page > 1 ? "上一页" : "关闭", (window, which) -> {
                     if (page > 1) {
-                        requestTaskOperation(page - 1, null, null);
+                        requestTaskOperation(page - 1, mode, null, null);
                     }
                 });
         if (rows.length == 0) {
@@ -428,12 +552,13 @@ public class HangzhouStocktakeMainActivity extends BaseActivity {
             dialog.setItems(rows, (window, which) -> {
                 taskForScan = tasks.optJSONObject(which);
                 if (taskForScan != null) {
+                    taskModeForScan = mode;
                     new IntentIntegrator(this).setCaptureActivity(CustomScannerActivity.class).initiateScan();
                 }
             });
         }
         if (result.optBoolean("HasMore")) {
-            dialog.setPositiveButton("下一页", (window, which) -> requestTaskOperation(page + 1, null, null));
+            dialog.setPositiveButton("下一页", (window, which) -> requestTaskOperation(page + 1, mode, null, null));
         }
         dialog.show();
     }

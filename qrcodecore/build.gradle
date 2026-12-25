@@ -1,8 +1,6 @@
 apply plugin: 'com.android.library'
-//def cfg = rootProject.ext.android
 android {
-//    buildToolsVersion "25.4.0"
-    compileSdkVersion 25
+    compileSdkVersion rootProject.ext.android.compileSdkVersion
 
     defaultConfig {
         minSdkVersion 15

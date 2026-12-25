@@ -6247,6 +6247,59 @@ public class WebServiceUtil {
     }
 
     // 杭州派发试点只读取本人待办和校验区域，不提交盘点数量。
+    public static WsResult callHangzhouStocktake(String action, String token, String queryJson) {
+        String method = "op_Android_Hangzhou_Stocktake";
+        SoapObject body = new SoapObject(NAMESPACE, method);
+        body.addProperty("Action", action);
+        body.addProperty("SessionToken", safeValue(token));
+        body.addProperty("QueryJson", queryJson);
+        SoapSerializationEnvelope envelope = new SoapSerializationEnvelope(SoapEnvelope.VER11);
+        envelope.dotNet = true;
+        envelope.setOutputSoapObject(body);
+
+        UserSingleton user = UserSingleton.get();
+        boolean intranet = user.isCurrentInnerNetLink() || TextUtils.equals(Current_Net_Link, "Intranet");
+        boolean test = user.isTestEnvironment();
+        String endpoint;
+        if (intranet) {
+            endpoint = test ? URL_Intranet_Test : URL_Intranet;
+        } else {
+            // 外网只试同一WMS主机的HTTPS，不把密码或票据降级发到8188的明文入口。
+            String path = test ? "/Test_Wss_Test_Environment/Service.svc" : "/Test_Wss/Service.svc";
+            endpoint = "https://" + android.net.Uri.parse(IP).getHost() + path;
+        }
+        HttpTransportSE transport = new HttpTransportSE(endpoint, 5000);
+        transport.debug = false;
+        try {
+            transport.call(SOAP_ACTION + method, envelope);
+            if (envelope.bodyIn instanceof SoapObject) {
+                return parseWebAnswer(envelope);
+            }
+        } catch (Exception ignored) {
+            // 不将SOAP异常正文和登录请求写入日志；普通登录不受杭州服务故障影响。
+        }
+        WsResult failure = new WsResult();
+        failure.setResult(false);
+        failure.setErrorInfo(intranet ? "杭州盘点服务未响应，请确认当前站点已发布新版接口"
+                : "无法连接杭州盘点外网 HTTPS 服务，请联系信息部确认站点配置");
+        return failure;
+    }
+
+    public static WsResult openHangzhouStocktakeSession(String name, String password) {
+        org.json.JSONObject query = new org.json.JSONObject();
+        try {
+            query.put("HR_Name", encryptPlanLoginValue(name));
+            query.put("PW", encryptPlanLoginValue(password));
+            return callHangzhouStocktake("LoginSession", "", query.toString());
+        } catch (org.json.JSONException ignored) {
+            WsResult failure = new WsResult();
+            failure.setResult(false);
+            failure.setErrorInfo("无法准备杭州盘点登录信息");
+            return failure;
+        }
+    }
+
+    // 保留旧版SOAP客户端包装，杭州工作台改用上面的统一契约。
     public static WsResult queryHangzhouStocktakeTasks(String name, String password, String query) {
         return callAndroidPlanManage("op_Hangzhou_Stocktake_MyTasks", name, password, query);
     }

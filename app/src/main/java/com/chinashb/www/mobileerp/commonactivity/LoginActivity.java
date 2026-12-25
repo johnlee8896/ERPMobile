@@ -381,6 +381,8 @@ protected void onTextChangedSafe(CharSequence text) {
 
     private class CheckNameAndPasswordAsyncTask extends AsyncTask<String, Void, Void> {
         private WsResult wsResult = null;
+        private String hangzhouToken;
+        private String hangzhouError;
         private CommProgressDialog progressDialog;
 
         @Override
@@ -397,6 +399,19 @@ protected void onTextChangedSafe(CharSequence text) {
 //                    wsResult = WebServiceUtil.getTryLogin(userName, password);
 //                }
                 wsResult = WebServiceUtil.getTryLogin(userName, password);
+                if (wsResult != null && wsResult.getResult()) {
+                    // 只在普通主登录成功后交接，密码不存入全局、界面参数或本地。
+                    WsResult session = WebServiceUtil.openHangzhouStocktakeSession(userName, password);
+                    if (session.getResult() && wsResult.getID().equals(session.getID())) {
+                        try {
+                            hangzhouToken = new org.json.JSONObject(session.getInfo()).getString("SessionToken");
+                        } catch (org.json.JSONException e) {
+                            hangzhouError = "杭州盘点登录回执不完整";
+                        }
+                    } else {
+                        hangzhouError = session.getResult() ? "杭州盘点与本次登录的人员不一致" : session.getErrorInfo();
+                    }
+                }
                 return null;
             }
             return null;
@@ -404,6 +419,7 @@ protected void onTextChangedSafe(CharSequence text) {
 
         @Override
         protected void onPreExecute() {
+            UserSingleton.get().setHangzhouStocktakeSession(null, null);
 //            progressBar.setVisibility(View.VISIBLE);
             progressDialog = new CommProgressDialog.Builder(LoginActivity.this)
                     .setTitle(getString(R.string.logining)).create();
@@ -412,7 +428,7 @@ protected void onTextChangedSafe(CharSequence text) {
 
         @Override
         protected void onPostExecute(Void result) {
-            if (this.wsResult.getResult()) {
+            if (this.wsResult != null && this.wsResult.getResult()) {
 //                UserInfoEntity.ID = this.wsResult.getID().intValue();
 
 //                Intent resultIntent = new Intent();
@@ -425,6 +441,7 @@ protected void onTextChangedSafe(CharSequence text) {
 //                    e.printStackTrace();
 //                }
                 UserSingleton.get().setHRID(wsResult.getID().intValue());
+                UserSingleton.get().setHangzhouStocktakeSession(hangzhouToken, hangzhouError);
                 UserSingleton.get().setHRName(nameEditText.getText().toString());
                 if (!TextUtils.isEmpty(wsResult.getHR_NO())) {
                     UserSingleton.get().setHRNO(wsResult.getHR_NO());
@@ -442,7 +459,7 @@ protected void onTextChangedSafe(CharSequence text) {
                 startActivity(intent);
                 finish();
             } else {
-                ToastUtil.showToastLong(wsResult.getErrorInfo());
+                ToastUtil.showToastLong(wsResult == null ? "登录服务未返回结果" : wsResult.getErrorInfo());
                 //2021-09-26 因为最近频繁的手机登录异常问题，报“未将对象实例等”，原因servicecontract问题，故切换环境
                 //2024-01-04 john 这个备用的去掉
 //                if (wsResult != null && wsResult.getErrorInfo() != null && wsResult.getErrorInfo().contains("对象引用")) {
