@@ -610,7 +610,8 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         updateWarehouseContext();
         panel.addView(warehouseContextTextView);
 
-        if (usesWarehouseOptions()) {
+        // 零件仓按 BU 查有效账本：唯一时自动选，多仓时沿用原选择弹框。
+        if (acType == 2) {
             selectWarehouseButton = new Button(this);
             selectWarehouseButton.setText("选择" + warehouseTypeName());
             selectWarehouseButton.setLayoutParams(new LinearLayout.LayoutParams(
@@ -776,13 +777,13 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             advancedVoidButton.setVisibility(isLargeCount ? View.VISIBLE : View.GONE);
         }
         if (advancedRefreshLocationButton != null) {
-            advancedRefreshLocationButton.setVisibility(View.VISIBLE);
+            advancedRefreshLocationButton.setVisibility(View.GONE);
         }
         if (advancedCompleteLocationButton != null) {
-            advancedCompleteLocationButton.setVisibility(isLargeCount ? View.GONE : View.VISIBLE);
+            advancedCompleteLocationButton.setVisibility(View.GONE);
         }
         if (advancedSearchJobButton != null) {
-            advancedSearchJobButton.setVisibility(View.VISIBLE);
+            advancedSearchJobButton.setVisibility(View.GONE);
         }
         if (tvTaskInfo != null) {
             tvTaskInfo.setVisibility(isLargeCount ? View.VISIBLE : View.GONE);
@@ -2948,7 +2949,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     resetLocationItemState();
                     requestScannerInputFocus();
                     if (!canInput) {
-                        ToastUtil.showToastShort("当前库位已完成，请点击完成库位");
+                        ToastUtil.showToastShort("当前库位不可继续录入");
                     }
                 }
             } catch (Exception e) {
