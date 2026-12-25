@@ -45,6 +45,7 @@ import com.chinashb.www.mobileerp.utils.LanguageHelper;
 import com.chinashb.www.mobileerp.utils.StringConstantUtil;
 import com.chinashb.www.mobileerp.utils.ToastUtil;
 import com.chinashb.www.mobileerp.warehouse.StockPartMainActivity;
+import com.chinashb.www.mobileerp.warehouse.StocktakeFinanceActivity;
 import com.chinashb.www.mobileerp.widget.CommAlertDialog;
 import com.chinashb.www.mobileerp.widget.OnDialogViewClickListener;
 import com.google.zxing.integration.android.IntentIntegrator;
@@ -470,6 +471,9 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
                 return;
             }
 
+            if (StocktakeFinanceActivity.openForFinance(this, 1)) {
+                return;
+            }
 //            if (judgeStockPermit()) return;
             if (!UserSingleton.get().isStockPermit()) {
                 ToastUtil.showToastShort("您暂无权限进此页面!");
@@ -509,6 +513,9 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
                 return;
             }
 
+            if (StocktakeFinanceActivity.openForFinance(this, 2)) {
+                return;
+            }
             if (!UserSingleton.get().isStockPermit()) {
                 ToastUtil.showToastShort("您暂无权限进此页面!");
                 return;

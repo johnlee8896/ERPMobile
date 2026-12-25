@@ -24,6 +24,8 @@ public class UserSingleton {
     // 杭州盘点票据仅在当前手机登录周期的内存中保留。
     private String hangzhouStocktakeToken;
     private String hangzhouStocktakeError;
+    // 财务抽盘票据只在当前手机登录内存保留，退出或换站点后重新验证。
+    private String financeStocktakeToken = "";
     private String HRNO;
     private String HR_IDCardNO;
     private boolean stockPermit = false;
@@ -45,6 +47,7 @@ public class UserSingleton {
     public UserSingleton setTestEnvironment(boolean testEnvironment) {
         if (this.testEnvironment != testEnvironment) {
             setHangzhouStocktakeSession(null, null);
+            financeStocktakeToken = "";
         }
         this.testEnvironment = testEnvironment;
         return this;
@@ -65,6 +68,7 @@ public class UserSingleton {
     public void setCurrentInnerNetLink(boolean currentInnerNetLink) {
         if (isCurrentInnerNetLink != currentInnerNetLink) {
             setHangzhouStocktakeSession(null, null);
+            financeStocktakeToken = "";
         }
         isCurrentInnerNetLink = currentInnerNetLink;
     }
@@ -82,6 +86,9 @@ public class UserSingleton {
     }
 
     public UserSingleton setUserInfo(UserInfoEntity userInfo) {
+        if (userInfo == null || this.userInfo == null || this.userInfo.getHR_ID() != userInfo.getHR_ID()) {
+            financeStocktakeToken = "";
+        }
         this.userInfo = userInfo;
         return this;
     }
@@ -135,6 +142,7 @@ public class UserSingleton {
     public UserSingleton setHRID(int HRID) {
         if (this.HRID != HRID) {
             setHangzhouStocktakeSession(null, null);
+            financeStocktakeToken = "";
         }
         this.HRID = HRID;
         return this;
@@ -151,6 +159,14 @@ public class UserSingleton {
 
     public String getHangzhouStocktakeError() {
         return hangzhouStocktakeError;
+    }
+
+    public String getFinanceStocktakeToken() {
+        return financeStocktakeToken;
+    }
+
+    public void setFinanceStocktakeToken(String token) {
+        financeStocktakeToken = token;
     }
 
     public HashMap<Integer, String> getDepartmentMap() {

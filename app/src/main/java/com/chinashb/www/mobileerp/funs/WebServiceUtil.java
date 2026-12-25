@@ -6248,7 +6248,29 @@ public class WebServiceUtil {
 
     // 杭州派发试点只读取本人待办和校验区域，不提交盘点数量。
     public static WsResult callHangzhouStocktake(String action, String token, String queryJson) {
-        String method = "op_Android_Hangzhou_Stocktake";
+        return callProtectedStocktake("op_Android_Hangzhou_Stocktake", "杭州盘点", action, token, queryJson);
+    }
+
+    public static WsResult callFinanceStocktake(String action, String token, String queryJson) {
+        return callProtectedStocktake("op_Android_InventoryCountFinance", "财务抽盘", action, token, queryJson);
+    }
+
+    public static WsResult openFinanceStocktakeSession(String name, String password) {
+        try {
+            org.json.JSONObject query = new org.json.JSONObject();
+            query.put("HR_Name", encryptPlanLoginValue(name));
+            query.put("PW", encryptPlanLoginValue(password));
+            return callFinanceStocktake("LoginSession", "", query.toString());
+        } catch (org.json.JSONException ignored) {
+            WsResult failure = new WsResult();
+            failure.setResult(false);
+            failure.setErrorInfo("无法准备财务抽盘登录信息");
+            return failure;
+        }
+    }
+
+    private static WsResult callProtectedStocktake(String method, String feature, String action,
+                                                   String token, String queryJson) {
         SoapObject body = new SoapObject(NAMESPACE, method);
         body.addProperty("Action", action);
         body.addProperty("SessionToken", safeValue(token));
@@ -6280,8 +6302,8 @@ public class WebServiceUtil {
         }
         WsResult failure = new WsResult();
         failure.setResult(false);
-        failure.setErrorInfo(intranet ? "杭州盘点服务未响应，请确认当前站点已发布新版接口"
-                : "无法连接杭州盘点外网 HTTPS 服务，请联系信息部确认站点配置");
+        failure.setErrorInfo(intranet ? feature + "服务未响应，请确认当前站点已发布新版接口"
+                : "无法连接" + feature + "外网 HTTPS 服务，请联系信息部确认站点配置");
         return failure;
     }
 

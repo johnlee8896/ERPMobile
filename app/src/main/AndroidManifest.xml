@@ -639,6 +639,12 @@
             android:label="杭州胜华波盘点"
             android:screenOrientation="portrait"
             android:theme="@style/AppTheme.NoActionBar"></activity>
+        <activity
+            android:name=".warehouse.StocktakeFinanceActivity"
+            android:exported="false"
+            android:label="财务抽盘"
+            android:screenOrientation="portrait"
+            android:theme="@style/AppTheme.NoActionBar" />
         <meta-data
             android:name="com.amap.api.v2.apikey"
             android:value="3fad0fcc1e3b88ac5eea405132859b1a" />
