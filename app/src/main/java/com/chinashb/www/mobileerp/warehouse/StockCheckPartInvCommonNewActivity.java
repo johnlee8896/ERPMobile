@@ -1478,7 +1478,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             String modeSuffix = countCategory == 1
                     ? (shouldScanTaskCodeForCurrentMode() ? " 需扫任务码" : " 免扫任务码")
                     : "";
-            tvInventorySession.setText("作业：" + countSessionName + "\n盘点表：" + ciId
+            tvInventorySession.setText("作业：" + countSessionName + "\n作业号：" + countSessionId + " · 盘点表：" + ciId
                     + (purpose == 0 ? " 正常盘点" : " 复核")
                     + modeSuffix);
         } else if (countSessionId > 0) {
@@ -2752,6 +2752,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                                 return;
                             }
                             // 先确定表和用途，再重置上一张表的任务、库位及扫码去重记录。
+                            countSessionName = session.optString("CountSession_Name", countSessionName);
                             sessionStatus = currentStatus;
                             countCategory = session.optInt("CountCategory", countCategory);
                             ciId = bean.optLong("CI_ID", 0);
@@ -2782,7 +2783,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                                             : "大盘盘点：请扫描库位，将自动分配任务号");
                                 } else {
                                     scanFor = "Task";
-                                    ToastUtil.showFailureShort("大盘盘点：请扫描任务码");
+                                    ToastUtil.showToastShort("下一步：扫描任务码");
                                 }
                             } else {
                                 scanFor = "Location";
