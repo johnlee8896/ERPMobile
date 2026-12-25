@@ -203,8 +203,8 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             buId = UserSingleton.get().getUserInfo() == null ? 0 : UserSingleton.get().getUserInfo().getBu_ID();
         }
         resetTaskCodeModeToLocalDefault();
-        // codex by john 2026-11-25 - 恢复此前隐藏的成品搜索与旧搜索入口
-        findViewById(R.id.check_inv_search_layout).setVisibility(View.VISIBLE);
+        // 新版现场盘点只保留扫描物料和无标签录入；库存搜索与录入是两个流程。
+        findViewById(R.id.check_inv_search_layout).setVisibility(View.GONE);
         findViewById(R.id.check_part_inv_product_serarch_data_layout).setVisibility(View.GONE);
         if (titleLayoutManagerView != null) {
             titleLayoutManagerView.setTitle(isHangzhouMode()
@@ -770,25 +770,26 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             advancedWorkbenchButton.setVisibility(View.GONE);
         }
         if (advancedResultButton != null) {
-            advancedResultButton.setVisibility(isLargeCount ? View.VISIBLE : View.GONE);
+            advancedResultButton.setVisibility(View.GONE);
         }
         if (advancedCloseJobButton != null) {
-            advancedCloseJobButton.setVisibility(isLargeCount ? View.VISIBLE : View.GONE);
+            advancedCloseJobButton.setVisibility(View.GONE);
         }
         if (advancedScanTaskButton != null) {
-            advancedScanTaskButton.setVisibility(isLargeCount ? View.VISIBLE : View.GONE);
+            // 选作业前后都保留任务码入口；能否扫码仍按所选盘点表决定。
+            advancedScanTaskButton.setVisibility(View.VISIBLE);
         }
         if (advancedFinalizeLabelsButton != null) {
-            advancedFinalizeLabelsButton.setVisibility(isLargeCount ? View.VISIBLE : View.GONE);
+            advancedFinalizeLabelsButton.setVisibility(View.GONE);
         }
         if (advancedReopenButton != null) {
-            advancedReopenButton.setVisibility(isLargeCount ? View.VISIBLE : View.GONE);
+            advancedReopenButton.setVisibility(View.GONE);
         }
         if (advancedCorrectButton != null) {
-            advancedCorrectButton.setVisibility(isLargeCount ? View.VISIBLE : View.GONE);
+            advancedCorrectButton.setVisibility(View.GONE);
         }
         if (advancedVoidButton != null) {
-            advancedVoidButton.setVisibility(isLargeCount ? View.VISIBLE : View.GONE);
+            advancedVoidButton.setVisibility(View.GONE);
         }
         if (advancedRefreshLocationButton != null) {
             advancedRefreshLocationButton.setVisibility(View.GONE);
