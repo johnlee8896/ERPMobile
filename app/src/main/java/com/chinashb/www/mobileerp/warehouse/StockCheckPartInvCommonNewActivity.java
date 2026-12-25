@@ -522,14 +522,14 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
 
     private void setButtonClick() {
         btnSelectCheckFile.setOnClickListener(v -> {
+            if (isProcessingScan || isSaving || isCompleting) {
+                return;
+            }
             if (!ensureWarehouseReady()) {
                 return;
             }
-            if (countSessionId <= 0) {
-                new JobQueryAsyncTask("Jobs").execute();
-            } else {
-                new JobQueryAsyncTask("Dashboard").execute();
-            }
+            // 隐藏搜索入口后也必须能换作业；旧作业失效时不能重复打开旧作业的表单。
+            new JobQueryAsyncTask("Jobs").execute();
         });
 
         btnScanIst.setOnClickListener(v -> {
@@ -2661,7 +2661,17 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             countPicker("选择盘点作业", items, (dialog, which) -> {
                         JSONObject bean = sessions.optJSONObject(which);
                         if (bean != null) {
-                            countSessionId = bean.optLong("CountSession_ID", 0);
+                            long selectedSessionId = bean.optLong("CountSession_ID", 0);
+                            if (selectedSessionId <= 0) {
+                                ToastUtil.showFailureShort("未取得有效的盘点作业号");
+                                return;
+                            }
+                            if (selectedSessionId == countSessionId) {
+                                // 重开同一作业的选表列表时保留当前盘点现场。
+                                new JobQueryAsyncTask("Dashboard").execute();
+                                return;
+                            }
+                            countSessionId = selectedSessionId;
                             countSessionName = bean.optString("CountSession_Name", "");
                             sessionStateVersion = bean.optString("StateVersion", "");
                             countCategory = bean.optInt("CountCategory", 0);
