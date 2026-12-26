@@ -24,7 +24,6 @@ import android.widget.Toast;
 import com.chinashb.www.mobileerp.basicobject.UserInfoEntity;
 import com.chinashb.www.mobileerp.basicobject.WsResult;
 import com.chinashb.www.mobileerp.bean.BUItemBean;
-import com.chinashb.www.mobileerp.bean.MobileFeatureItemBean;
 import com.chinashb.www.mobileerp.bean.MobileFeatureMenuBean;
 import com.chinashb.www.mobileerp.bean.StockPermittedBean;
 import com.chinashb.www.mobileerp.bucompanydelivery.NewPartBuCompanyDeliverySystemActivity;
@@ -92,8 +91,8 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
     private NetWorkReceiver netWorkReceiver;
     private boolean isFromNamePwdCheck = false;
     private boolean mobileFeatureMenuLoadStarted;
-    private boolean partStocktakeGrantLoading;
-    private static final String PART_STOCKTAKE_DIRECT = "PART_STOCKTAKE_DIRECT";
+    private boolean stockPermitLoading;
+    private boolean stockPermitChecked;
 
     /**
      * 获取当前app version code
@@ -269,50 +268,6 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
                 Log.i("MobileFeatureMenu", menu.getSyncMessage());
             }
         }
-    }
-
-    private void checkPartStocktakeGrant(int hrId, int buId) {
-        if (partStocktakeGrantLoading) {
-            return;
-        }
-        partStocktakeGrantLoading = true;
-        new AsyncTask<Void, Void, MobileFeatureMenuBean>() {
-            @Override
-            protected MobileFeatureMenuBean doInBackground(Void... params) {
-                // 每次查实时人工授权，不用旧菜单的缓存或默认放行逻辑。
-                return fetchMobileFeatureMenu(hrId);
-            }
-
-            @Override
-            protected void onPostExecute(MobileFeatureMenuBean menu) {
-                partStocktakeGrantLoading = false;
-                UserSingleton user = UserSingleton.get();
-                UserInfoEntity current = user.getUserInfo();
-                if (isFinishing() || isDestroyed() || !user.hasLogin() || user.getHRID() != hrId
-                        || current == null || current.getBu_ID() != buId || user.isStockPermit()) {
-                    return;
-                }
-                if (menu == null || menu.getHrId() != hrId) {
-                    ToastUtil.showToastShort("暂时无法核对新版盘点授权，请重试");
-                    return;
-                }
-                // 独立入口不依赖旧菜单总开关，也不因历史使用记录自动授权。
-                if (menu.getFeatures() != null) {
-                    for (MobileFeatureItemBean feature : menu.getFeatures()) {
-                        if (feature != null && "PART".equals(feature.getGroupCode())
-                                && PART_STOCKTAKE_DIRECT.equals(feature.getFeatureCode())
-                                && "MANUAL_ALLOW".equals(feature.getSourceType())) {
-                            Intent intent = new Intent(MobileMainActivity.this, StockCheckPartInvCommonNewActivity.class);
-                            intent.putExtra("Ac_Type", 1);
-                            intent.putExtra(IntentConstant.Intent_Extra_check_part, true);
-                            startActivity(intent);
-                            return;
-                        }
-                    }
-                }
-                ToastUtil.showToastShort("当前账号未开通新版盘点入口，请联系管理员");
-            }
-        }.execute();
     }
 
     private void initVersion() {
@@ -525,12 +480,25 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
             if (StocktakeFinanceActivity.openForFinance(this, 1)) {
                 return;
             }
+            UserInfoEntity currentUser = UserSingleton.get().getUserInfo();
+            String currentBuName = currentUser == null ? null : currentUser.getBu_Name();
+            boolean injectionWorkshop = currentBuName != null && currentBuName.contains("注塑");
+            // 只有确认没有旧仓库权限才分流；加载中或查询失败不算无权限。
+            if (injectionWorkshop && !stockPermitChecked) {
+                if (stockPermitLoading) {
+                    ToastUtil.showToastShort("正在核对仓库权限，请稍后再点");
+                } else {
+                    new GetStockPermittedListAsyncTask().execute();
+                    ToastUtil.showToastShort("正在重试仓库权限查询，请稍后再点");
+                }
+                return;
+            }
             if (!UserSingleton.get().isStockPermit()) {
-                // 旧仓库权限优先沿用旧菜单；仅无旧权限的注塑、冲制人员查独立授权。
-                UserInfoEntity currentUser = UserSingleton.get().getUserInfo();
-                String currentBuName = currentUser == null ? null : currentUser.getBu_Name();
-                if (currentBuName != null && (currentBuName.contains("注塑") || currentBuName.contains("冲制"))) {
-                    checkPartStocktakeGrant(UserSingleton.get().getHRID(), currentUser.getBu_ID());
+                if (injectionWorkshop) {
+                    Intent intent = new Intent(this, StockCheckPartInvCommonNewActivity.class);
+                    intent.putExtra("Ac_Type", 1);
+                    intent.putExtra(IntentConstant.Intent_Extra_check_part, true);
+                    startActivity(intent);
                 } else {
                     ToastUtil.showToastShort("您暂无权限进此页面!");
                 }
@@ -823,6 +791,12 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
 
     private class GetStockPermittedListAsyncTask extends AsyncTask<String, Void, List<StockPermittedBean>> {
         @Override
+        protected void onPreExecute() {
+            stockPermitLoading = true;
+            stockPermitChecked = false;
+        }
+
+        @Override
         protected List<StockPermittedBean> doInBackground(String... params) {
             String sql = "   Select FP.FA_ID, FP.HR_ID, HR.HR_Name ,HR.Leave As Leave,  FM_Scope.Scope_Name , " +
                     "  Case When FA_Scope_ID=1 Then '胜华波' When FA_Scope_ID=2 Then Company.Company_Chinese_Name When FA_Scope_ID=3 Then CC_Name When FA_Scope_ID=4 Then Bu_Name When FA_Scope_ID=5 Then FP.XIDName Else '未知错误' End As RangeName,  FP.Permit As Permit, FP.Enabled As StartUse  " +
@@ -847,6 +821,8 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
                     }
                 }
             }
+            stockPermitChecked = beanList != null;
+            stockPermitLoading = false;
         }
 
         @Override
