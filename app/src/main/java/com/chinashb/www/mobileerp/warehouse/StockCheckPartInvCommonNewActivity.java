@@ -47,6 +47,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashSet;
@@ -91,6 +92,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     private TextView tvItemCode;
     private TextView tvItemName;
     private TextView tvManuLotno;
+    private TextView tvBookInventory;
     private EditText searchEditText;
     private Button searchButton;
     private View originalDataLayout;
@@ -545,6 +547,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         tvItemCode = findViewById(R.id.tv_check_stock_item_code);
         tvItemName = findViewById(R.id.tv_check_stock_item_name);
         tvManuLotno = findViewById(R.id.tv_check_stock_manulotno);
+        tvBookInventory = findViewById(R.id.tv_check_stock_box_left_qty);
 
         btnSelectCheckFile.setText("选择作业/盘点表");
         btnScanIst.setText("扫描库位");
@@ -1171,6 +1174,8 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         String systemLot = item.optString("LotNo", "");
         tvManuLotno.setText(TextUtils.isEmpty(systemLot)
                 ? "未指定系统批次" : systemLot + " / LotID " + item.optLong("LotID", 0));
+        String inventory = candidateInventory(item);
+        tvBookInventory.setText(inventory.isEmpty() ? "......" : inventory);
         etManualLotNo.setText("");
         // 条码只识别物料，不替盘点员录入箱数、每箱量、散件或实盘数。
         etN.setText("");
@@ -1178,6 +1183,17 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         etDQ.setText("");
         realQtyTextView.setText("");
         etRemark.setText("");
+    }
+
+    private String candidateInventory(JSONObject item) {
+        if (item.isNull("InventoryQty")) {
+            return "";
+        }
+        try {
+            return new BigDecimal(item.getString("InventoryQty")).stripTrailingZeros().toPlainString();
+        } catch (JSONException | NumberFormatException e) {
+            return "";
+        }
     }
 
     private void showItemCandidateDialog(List<JSONObject> items) {
@@ -1201,6 +1217,10 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             long product = item.optLong("Product_ID", 0);
             if (ps > 0 || product > 0) {
                 names[i] += "\n产品 " + product + "  PS " + ps;
+            }
+            String inventory = candidateInventory(item);
+            if (!inventory.isEmpty()) {
+                names[i] += "\nERP库存 " + inventory;
             }
         }
         new AlertDialog.Builder(this)
@@ -2075,6 +2095,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         tvItemCode.setText("......");
         tvItemName.setText("......");
         tvManuLotno.setText("......");
+        tvBookInventory.setText("......");
         etManualLotNo.setText("");
         etN.setText("");
         etPN.setText("");
