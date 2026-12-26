@@ -1184,17 +1184,23 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         String[] names = new String[items.size()];
         for (int i = 0; i < items.size(); i++) {
             JSONObject item = items.get(i);
+            long iv = item.optLong("IV_ID", 0);
+            long status = item.optLong("Status_ID", 0);
+            String statusName = item.optString("StatusName", "").trim();
             names[i] = item.optString("ItemCode", item.optString("Item", ""))
                     + "  " + item.optString("ItemName", "")
                     + "\n版本 " + item.optString("ItemVersion", "")
-                    + "  状态 " + item.optString("StatusName", String.valueOf(item.optInt("Status_ID", 0)));
+                    + " (IV " + iv + ")"
+                    + "\n状态 " + (statusName.isEmpty() ? String.valueOf(status) : statusName + " (" + status + ")");
             String lot = item.optString("LotNo", "").trim();
-            if (!TextUtils.isEmpty(lot)) {
-                names[i] += "\n批次 " + lot;
+            long lotId = item.optLong("LotID", 0);
+            if (lotId > 0 || !lot.isEmpty()) {
+                names[i] += "\n批次 " + lot + " (LotID " + lotId + ")";
             }
             long ps = item.optLong("PS_ID", 0);
-            if (ps > 0) {
-                names[i] += "  PS " + ps;
+            long product = item.optLong("Product_ID", 0);
+            if (ps > 0 || product > 0) {
+                names[i] += "\n产品 " + product + "  PS " + ps;
             }
         }
         new AlertDialog.Builder(this)
@@ -2640,9 +2646,18 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 JSONArray items = root.optJSONArray("Items");
                 currentItems.clear();
                 if (items != null) {
+                    // 保存按这些编号区分候选；同名不同LotID或IV_ID不能合并。
+                    Set<String> seen = new HashSet<>();
                     for (int i = 0; i < items.length(); i++) {
                         JSONObject item = items.getJSONObject(i);
-                        if (item.optLong("Item_ID", 0) == requestedItemId) {
+                        long returnedItemId = item.optLong("Item_ID", 0);
+                        if (returnedItemId != requestedItemId) {
+                            continue;
+                        }
+                        String identity = returnedItemId + ":" + item.optLong("IV_ID") + ":" + item.optLong("PS_ID")
+                                + ":" + item.optLong("Product_ID") + ":" + item.optLong("LotID")
+                                + ":" + item.optLong("Status_ID");
+                        if (seen.add(identity)) {
                             currentItems.add(item);
                         }
                     }
