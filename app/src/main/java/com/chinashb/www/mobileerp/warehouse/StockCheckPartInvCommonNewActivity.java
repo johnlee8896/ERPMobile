@@ -1126,40 +1126,27 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             return;
         }
         inputEditText.setText("");
-        if (usesTaskFirstEntry() && lastCompletedTaskNo > 0 && showTaskGapIfNeeded(barcode)) {
-            return;
-        }
         new TaskLabelResolveAsyncTask().execute(barcode);
     }
 
     // 任务号是表内序号。5→8 提示跳过 6－7；回扫 4 或连续扫 6 不提示。
-    private boolean showTaskGapIfNeeded(String barcode) {
-        try {
-            JSONObject task = parseTaskCode(barcode);
-            if (task == null || task.optLong("LabelCI_ID") != ciId) {
-                return false;
-            }
-            int nextTaskNo = task.optInt("No");
-            if ((long) nextTaskNo - lastCompletedTaskNo <= 1) {
-                return false;
-            }
-            int firstSkipped = lastCompletedTaskNo + 1;
-            int lastSkipped = nextTaskNo - 1;
-            String skipped = firstSkipped == lastSkipped ? String.valueOf(firstSkipped)
-                    : firstSkipped + " 至 " + lastSkipped;
-            new AlertDialog.Builder(this)
-                    .setTitle("任务号不连续")
-                    .setMessage("当前任务号：" + nextTaskNo + "\n上一完成任务号：" + lastCompletedTaskNo
-                            + "\n本机跳过的任务号：" + skipped + "\n\n这些任务也可能已由同事完成。")
-                    .setPositiveButton("继续", (dialog, which) -> new TaskLabelResolveAsyncTask().execute(barcode))
-                    .setNegativeButton("取消", (dialog, which) -> resumeFirstTaskScan())
-                    .setOnCancelListener(dialog -> resumeFirstTaskScan())
-                    .show();
-            return true;
-        } catch (JSONException | NumberFormatException e) {
-            // 无法读出表内号时交给原任务码处理，不凭一个数字猜测跳号。
+    private boolean showTaskGapIfNeeded(int nextTaskNo, Runnable onContinue) {
+        if (lastCompletedTaskNo <= 0 || (long) nextTaskNo - lastCompletedTaskNo <= 1) {
             return false;
         }
+        int firstSkipped = lastCompletedTaskNo + 1;
+        int lastSkipped = nextTaskNo - 1;
+        String skipped = firstSkipped == lastSkipped ? String.valueOf(firstSkipped)
+                : firstSkipped + " 至 " + lastSkipped;
+        new AlertDialog.Builder(this)
+                .setTitle("任务号不连续")
+                .setMessage("当前任务号：" + nextTaskNo + "\n上一完成任务号：" + lastCompletedTaskNo
+                        + "\n本机跳过的任务号：" + skipped + "\n\n这些任务也可能已由同事完成。")
+                .setPositiveButton("继续", (dialog, which) -> onContinue.run())
+                .setNegativeButton("取消", (dialog, which) -> resumeFirstTaskScan())
+                .setOnCancelListener(dialog -> resumeFirstTaskScan())
+                .show();
+        return true;
     }
 
     private void selectItem(JSONObject item) {
@@ -1696,7 +1683,15 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     private void updateTaskInfo() {
         if (tvTaskInfo != null) {
             if (taskNo > 0) {
-                tvTaskInfo.setText("任务号：第 " + taskNo + " 号（原表 " + labelCiId + "）");
+                String number = "第 " + taskNo + " 号";
+                String prefix = "当前任务：";
+                android.text.SpannableString display = new android.text.SpannableString(
+                        prefix + number + "（原表 " + labelCiId + "）");
+                display.setSpan(new android.text.style.ForegroundColorSpan(android.graphics.Color.rgb(170, 24, 24)),
+                        prefix.length(), prefix.length() + number.length(), 0);
+                display.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
+                        prefix.length(), prefix.length() + number.length(), 0);
+                tvTaskInfo.setText(display);
             } else if (shouldUseBindTaskFlow()) {
                 tvTaskInfo.setText("任务号：扫描库位后自动分配");
             } else {
@@ -2142,6 +2137,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         private JSONObject label;
         private JSONObject session;
         private JSONObject sheet;
+        private JSONObject currentUnit;
 
         @Override
         protected String doInBackground(String... params) {
@@ -2161,7 +2157,8 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 if (resolved == null || !resolved.getResult()) {
                     return resolved == null ? "未取得任务码信息，请重试" : resolved.getErrorInfo();
                 }
-                label = firstObject(new JSONObject(resolved.getInfo()), "Label");
+                JSONObject resolvedTask = new JSONObject(resolved.getInfo());
+                label = firstObject(resolvedTask, "Label");
                 int resolvedAccount = label == null ? 0 : label.optInt("Ac_Type");
                 if (label == null || label.optLong("LabelCI_ID") != request.optLong("LabelCI_ID")
                         || label.optInt("No") != request.optInt("No") || label.optInt("Bu_ID") != buId
@@ -2175,6 +2172,11 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     }
                 } else if (resolvedAccount != acType) {
                     return "任务码与当前盘点账类不一致";
+                }
+                currentUnit = normalTaskUnit(resolvedTask);
+                String blocked = taskScanBlockedReason(resolvedTask, label, currentUnit);
+                if (blocked != null) {
+                    return blocked;
                 }
                 JSONObject query = new JSONObject();
                 query.put("Warehouse_ID", label.optInt("Warehouse_ID"));
@@ -2261,10 +2263,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                         applyCountCategoryUi();
                         updateInventorySessionText();
                         updateTaskInfo();
-                        isProcessingScan = false;
-                        clearScannerInput();
-                        requestScannerInputFocus();
-                        ToastUtil.showToastShort("下一步：扫描库位");
+                        confirmTaskCode();
                     })
                     .setNegativeButton("取消", (d, which) -> resumeFirstTaskScan())
                     .setOnCancelListener(d -> resumeFirstTaskScan())
@@ -2280,6 +2279,67 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         lastProcessedBarcodeTime = 0;
         clearScannerInput();
         requestScannerInputFocus();
+    }
+
+    private JSONObject normalTaskUnit(JSONObject root) {
+        JSONArray units = root.optJSONArray("Units");
+        if (units != null) {
+            for (int i = 0; i < units.length(); i++) {
+                JSONObject unit = units.optJSONObject(i);
+                if (unit != null && unit.optInt("Purpose", -1) == 0) {
+                    return unit;
+                }
+            }
+        }
+        return null;
+    }
+
+    private String taskScanBlockedReason(JSONObject root, JSONObject label, JSONObject unit) {
+        if (label != null && label.optInt("LabelStatus", -1) == 2) {
+            return "当前任务码已作废，请扫描其他任务码";
+        }
+        if (unit == null) {
+            return null;
+        }
+        String location = unit.optString("LocationName", "").trim();
+        String detail = location.isEmpty() ? "" : "（原库位：" + location + "）";
+        String number = label == null ? "当前任务" : "任务 " + label.optInt("No");
+        if (unit.optInt("UnitStatus", -1) == 1) {
+            return number + "已提交完成" + detail + "，不能再次初盘";
+        }
+        if (unit.optInt("UnitStatus", -1) == 0 && unit.has("IsOwnTask") && !unit.optBoolean("IsOwnTask")) {
+            return number + "已由其他人员登记或不属于当前盘点表" + detail + "，请核对任务码";
+        }
+        // 保存成功但完成回执失败时，数据库可能仍有实盘明细，不能再次录入。
+        JSONArray counts = root.optJSONArray("Counts");
+        if (unit.optInt("UnitStatus", -1) == 0 && counts != null) {
+            for (int i = 0; i < counts.length(); i++) {
+                JSONObject count = counts.optJSONObject(i);
+                if (count != null && count.optInt("Purpose", -1) == 0 && count.optLong("RecordCount") > 0) {
+                    return number + "已有实盘明细，但任务尚未完成" + detail + "，请勿重复提交";
+                }
+            }
+        }
+        return null;
+    }
+
+    private void guideAfterTaskScan(JSONObject unit) {
+        if (unit != null && unit.optInt("UnitStatus", -1) == 0) {
+            // 有登记的任务要验证原地址，不用上一任务的地址直接续盘。
+            injectionLocationBarcode = "";
+            injectionLocationName = "";
+            String location = unit.optString("LocationName", "").trim();
+            String hint = location.isEmpty() ? "请扫描原登记库位继续" : "请扫描原库位 " + location + " 继续";
+            tvIst.setText(hint);
+            ToastUtil.showToastLong("当前任务已有登记。" + hint);
+            return;
+        }
+        if (canReuseInjectionLocation()) {
+            tvIst.setText("可沿用：" + injectionLocationName);
+            ToastUtil.showToastShort("可直接扫物料或输入 Item_ID，换库位请扫新地址码");
+        } else {
+            ToastUtil.showToastShort("下一步：扫描库位");
+        }
     }
 
     private class TaskLabelResolveAsyncTask extends AsyncTask<String, Void, WsResult> {
@@ -2305,37 +2365,60 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             }
             try {
                 JSONObject root = new JSONObject(result.getInfo());
-                JSONObject label = firstObject(root, "Label");
-                if (label != null) {
-                    labelCiId = label.optLong("LabelCI_ID", label.optLong("CI_ID", labelCiId));
-                    taskNo = label.optInt("No", taskNo);
-                }
-                JSONObject status = firstObject(root, "Result");
-                if (status != null) {
-                    labelCiId = status.optLong("LabelCI_ID", labelCiId);
-                    taskNo = status.optInt("No", taskNo);
-                    countSessionId = status.optLong("CountSession_ID", countSessionId);
-                    if (!status.optBoolean("Accepted", true)) {
+                if (usesTaskFirstEntry() && purpose == 0) {
+                    JSONObject label = firstObject(root, "Label");
+                    JSONObject unit = normalTaskUnit(root);
+                    String blocked = taskScanBlockedReason(root, label, unit);
+                    if (blocked != null) {
                         clearTaskCodeState();
-                        ToastUtil.showFailureShort(status.optString("Message", "任务码未被接受"));
+                        resumeFirstTaskScan();
+                        ToastUtil.showFailureLong(blocked);
+                        return;
+                    }
+                    // 先核任务是否已登记，再对未盘任务提示跳号。
+                    if (label != null && (unit == null || unit.optInt("UnitStatus", -1) == 2)
+                            && showTaskGapIfNeeded(label.optInt("No"), () -> acceptResolvedTask(root))) {
+                        isProcessingScan = true;
                         return;
                     }
                 }
-                updateTaskInfo();
-                updateTaskModeSwitchButton();
-                inputEditText.setText("");
-                confirmTaskCode();
+                acceptResolvedTask(root);
             } catch (Exception e) {
                 inputEditText.setText("");
                 clearTaskCodeState();
                 ToastUtil.showFailureShort("任务码解析结果失败");
             }
         }
+
+        private void acceptResolvedTask(JSONObject root) {
+            JSONObject label = firstObject(root, "Label");
+            if (label != null) {
+                labelCiId = label.optLong("LabelCI_ID", label.optLong("CI_ID", labelCiId));
+                taskNo = label.optInt("No", taskNo);
+            }
+            JSONObject status = firstObject(root, "Result");
+            if (status != null) {
+                labelCiId = status.optLong("LabelCI_ID", labelCiId);
+                taskNo = status.optInt("No", taskNo);
+                countSessionId = status.optLong("CountSession_ID", countSessionId);
+                if (!status.optBoolean("Accepted", true)) {
+                    clearTaskCodeState();
+                    resumeFirstTaskScan();
+                    ToastUtil.showFailureShort(status.optString("Message", "任务码未被接受"));
+                    return;
+                }
+            }
+            updateTaskInfo();
+            updateTaskModeSwitchButton();
+            inputEditText.setText("");
+            confirmTaskCode();
+        }
     }
 
     private void confirmTaskCode() {
         if (countSessionId <= 0 || ciId <= 0 || labelCiId <= 0 || taskNo <= 0) {
             clearTaskCodeState();
+            resumeFirstTaskScan();
             ToastUtil.showFailureShort("任务码缺少作业、表或序号");
             return;
         }
@@ -2354,6 +2437,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         } catch (Exception e) {
             isProcessingScan = false;
             clearTaskCodeState();
+            resumeFirstTaskScan();
             ToastUtil.showFailureShort("任务确认参数错误");
         }
     }
@@ -2369,31 +2453,42 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             isProcessingScan = false;
             if (result == null || !result.getResult()) {
                 clearTaskCodeState();
+                if (usesTaskFirstEntry()) {
+                    resumeFirstTaskScan();
+                }
                 showError(result, "任务确认失败");
                 return;
             }
             try {
                 JSONObject root = new JSONObject(result.getInfo());
                 JSONObject status = firstObject(root, "Result");
+                JSONObject unit = null;
+                if (usesTaskFirstEntry() && purpose == 0) {
+                    unit = normalTaskUnit(root);
+                    String blocked = taskScanBlockedReason(root, firstObject(root, "Label"), unit);
+                    if (blocked != null) {
+                        clearTaskCodeState();
+                        resumeFirstTaskScan();
+                        ToastUtil.showFailureLong(blocked);
+                        return;
+                    }
+                }
                 if (status == null || status.optBoolean("Accepted", true)) {
                     resetAllAfterComplete();
                     scanFor = "Location";
                     clearScannerInput();
                     requestScannerInputFocus();
-                    if (canReuseInjectionLocation()) {
-                        tvIst.setText("可沿用：" + injectionLocationName);
-                        ToastUtil.showToastShort("可直接扫物料或输入 Item_ID，换库位请扫新地址码");
-                    } else {
-                        ToastUtil.showSuccessShort("任务确认成功，请扫描库位");
-                    }
+                    guideAfterTaskScan(unit);
                 } else {
                     inputEditText.setText("");
                     clearTaskCodeState();
+                    resumeFirstTaskScan();
                     ToastUtil.showFailureShort(status.optString("Message", "任务确认未被接受"));
                 }
             } catch (Exception e) {
                 clearTaskCodeState();
-                ToastUtil.showFailureShort("任务确认成功，但解析失败");
+                resumeFirstTaskScan();
+                ToastUtil.showFailureShort("无法确认任务状态，请重新扫描任务码");
             }
         }
     }
@@ -3243,6 +3338,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         protected void onPostExecute(WsResult result) {
             isProcessingScan = false;
             if (result == null || !result.getResult()) {
+                resetTaskAfterLocationFailure();
                 showError(result, "扫描库位失败");
                 return;
             }
@@ -3253,6 +3349,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     status = new JSONObject();
                 }
                 if (!status.optBoolean("Accepted", true)) {
+                    resetTaskAfterLocationFailure();
                     ToastUtil.showFailureShort(status.optString("Message", "库位未被接受"));
                     return;
                 }
@@ -3280,9 +3377,9 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 countUnitId = status.optLong("CountUnit_ID", 0);
                 compareMode = status.optInt("CompareMode", 0);
                 canInput = status.optBoolean("CanInput", false);
-                if (injectionStocktake && (!canInput || istId <= 0)) {
-                    resetAllAfterComplete();
-                    ToastUtil.showFailureShort("当前任务无法在此库位录入，请核对任务状态或重新扫描库位");
+                if (usesTaskFirstEntry() && countCategory == 1 && (!canInput || istId <= 0)) {
+                    resetTaskAfterLocationFailure();
+                    ToastUtil.showFailureShort("当前任务无法在此库位录入，请重新扫描任务码");
                     return;
                 }
                 if (injectionStocktake) {
@@ -3306,8 +3403,17 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     ToastUtil.showSuccessShort(status.optString("Message", "库位扫描成功"));
                 }
             } catch (Exception e) {
+                resetTaskAfterLocationFailure();
                 ToastUtil.showFailureShort("解析库位结果失败");
             }
+        }
+    }
+
+    private void resetTaskAfterLocationFailure() {
+        if (usesTaskFirstEntry() && countCategory == 1 && taskNo > 0) {
+            resetAllAfterComplete();
+            clearTaskCodeState();
+            resumeFirstTaskScan();
         }
     }
 
