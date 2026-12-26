@@ -1157,7 +1157,11 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         lotId = item.optLong("LotID", 0);
         statusId = item.optLong("Status_ID", 0);
         tvItemCode.setText(item.optString("ItemCode", item.optString("Item_Code", item.optString("Item", ""))));
-        tvItemName.setText(item.optString("ItemName", item.optString("Item_Name", "")));
+        String itemName = item.optString("ItemName", item.optString("Item_Name", ""));
+        if (acType == 14 && psId == 0 && productId == 0) {
+            itemName += "（未关联账存）";
+        }
+        tvItemName.setText(itemName);
         String systemLot = item.optString("LotNo", "");
         tvManuLotno.setText(TextUtils.isEmpty(systemLot)
                 ? "未指定系统批次" : systemLot + " / LotID " + item.optLong("LotID", 0));
