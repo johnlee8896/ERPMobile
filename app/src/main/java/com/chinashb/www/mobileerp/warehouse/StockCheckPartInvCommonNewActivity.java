@@ -127,6 +127,8 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     private List<ProductWarehouseOptionBean> productWarehouseOptions;
 
     private int acType = 1;
+    // 表的实际盘点类型只用于展示，SOAP请求仍使用作业/仓库归属的acType。
+    private int workshopBoardType;
     private int buId;
     private int warehouseId;
     private boolean warehouseQueryRunning;
@@ -259,8 +261,11 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         if (warehouseContextTextView == null) {
             return;
         }
-        String accountName = injectionStocktake && ciId <= 0 ? "扫任务码确定" : acTypeName(acType);
-        String text = "账类：" + accountName + "  BU：" + buId;
+        String inventoryScope = ciId > 0 ? workshopBoardLabel(workshopBoardType) : "";
+        if (inventoryScope.isEmpty()) {
+            inventoryScope = "账类：" + (injectionStocktake && ciId <= 0 ? "扫任务码确定" : acTypeName(acType));
+        }
+        String text = inventoryScope + "  BU：" + buId;
         text += warehouseId > 0 ? "  仓库ID：" + warehouseId : "  仓库：未选择";
         warehouseContextTextView.setText(text);
     }
@@ -441,6 +446,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         outState.putBoolean("manualTaskModeOverride", manualTaskModeOverride);
         outState.putBoolean("needsLocationForPolicy", needsLocationForPolicy);
         outState.putInt("acType", acType);
+        outState.putInt("workshopBoardType", workshopBoardType);
         outState.putInt("warehouseId", warehouseId);
         outState.putLong("scopeSessionId", scopeSessionId);
         outState.putString("scopeSessionName", scopeSessionName);
@@ -478,6 +484,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         manualTaskModeOverride = savedInstanceState.getBoolean("manualTaskModeOverride", false);
         needsLocationForPolicy = savedInstanceState.getBoolean("needsLocationForPolicy", false);
         acType = savedInstanceState.getInt("acType", acType);
+        workshopBoardType = savedInstanceState.getInt("workshopBoardType", 0);
         warehouseId = savedInstanceState.getInt("warehouseId", warehouseId);
         scopeSessionId = savedInstanceState.getLong("scopeSessionId", 0);
         scopeSessionName = savedInstanceState.getString("scopeSessionName", "");
@@ -889,6 +896,14 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         }
     }
 
+    private String workshopBoardLabel(int type) {
+        switch (type) {
+            case 13: return "盘点类型：线边仓原材料";
+            case 14: return "盘点类型：线边仓在制品";
+            default: return "";
+        }
+    }
+
     private String acTypeName(int type) {
         switch (type) {
             case 1: return "零件账";
@@ -1160,7 +1175,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         statusId = item.optLong("Status_ID", 0);
         tvItemCode.setText(item.optString("ItemCode", item.optString("Item_Code", item.optString("Item", ""))));
         String itemName = item.optString("ItemName", item.optString("Item_Name", ""));
-        if (acType == 14 && psId == 0 && productId == 0) {
+        if ((acType == 14 || workshopBoardType == 14) && psId == 0 && productId == 0) {
             itemName += "（未关联账存）";
         }
         tvItemName.setText(itemName);
@@ -2248,10 +2263,15 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             }
             final String confirmedJobName = jobName;
             final String confirmedSheetName = sheetName;
+            final int confirmedBoardType = label.optInt("WorkshopBoardType", 0);
+            String boardLabel = workshopBoardLabel(confirmedBoardType);
+            String scopeLine = boardLabel.isEmpty()
+                    ? (injectionStocktake ? "\n账类：" + acTypeName(label.optInt("Ac_Type")) : "")
+                    : "\n" + boardLabel;
             AlertDialog dialog = new AlertDialog.Builder(StockCheckPartInvCommonNewActivity.this)
                     .setTitle("确认盘点范围")
                     .setMessage("作业：" + jobName + "\n盘点表：" + sheetName
-                            + (injectionStocktake ? "\n账类：" + acTypeName(label.optInt("Ac_Type")) : "")
+                            + scopeLine
                             + "\n任务号：" + label.optInt("No")
                             + "\n\n确定后开始正常盘点，本次进入只接受这张表的任务码。")
                     .setPositiveButton("确定", (d, which) -> {
@@ -2262,6 +2282,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                         }
                         countSessionId = session.optLong("CountSession_ID");
                         ciId = sheet.optLong("CI_ID");
+                        workshopBoardType = confirmedBoardType;
                         countSessionName = confirmedJobName;
                         taskFirstSheetName = confirmedSheetName;
                         sessionStateVersion = session.optString("StateVersion", "");
@@ -3288,6 +3309,8 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                             sessionStatus = currentStatus;
                             countCategory = session.optInt("CountCategory", countCategory);
                             ciId = bean.optLong("CI_ID", 0);
+                            workshopBoardType = bean.optInt("WorkshopBoardType", 0);
+                            updateWarehouseContext();
                             purpose = bean.optInt("Purpose", 0);
                             applyServerTaskCodeMode(session.optString("TaskCodeMode", ""));
                             needsLocationForPolicy = session.optBoolean("NeedsLocationForPolicy", false);
