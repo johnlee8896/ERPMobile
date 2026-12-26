@@ -17,9 +17,18 @@ final class InventoryCountQuantity {
     }
 
     static InventoryCountQuantity fromInput(String packageCount, String perPackage, String loose) {
+        return fromInput(packageCount, perPackage, loose, "");
+    }
+
+    static InventoryCountQuantity fromInput(String packageCount, String perPackage, String loose,
+                                            String suggestedPerPackage) {
         String packages = packageCount.trim();
         String per = perPackage.trim();
         String pieces = loose.trim();
+        // Only loose pieces were entered. An unchanged suggestion is not an entered package count.
+        if (packages.isEmpty() && !pieces.isEmpty() && per.equals(suggestedPerPackage)) {
+            per = "";
+        }
         if (packages.isEmpty() && per.isEmpty() && pieces.isEmpty()) {
             throw new IllegalArgumentException("请手工填写整箱数量和每箱数量，或填写散件数");
         }

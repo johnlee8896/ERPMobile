@@ -43,6 +43,21 @@ public class InventoryCountQuantityTest {
         InventoryCountQuantity.fromInput("", "30", "5");
     }
 
+    @Test public void unchangedSuggestionDoesNotBlockLooseOnlyCount() {
+        InventoryCountQuantity quantity = InventoryCountQuantity.fromInput("", "25", "5", "25");
+        assertEquals("5", quantity.total.toPlainString());
+        assertEquals(0, quantity.perPackage.signum());
+    }
+
+    @Test public void editedSuggestionIsUsedWhenPackagesAreEntered() {
+        assertEquals("43", InventoryCountQuantity.fromInput("2", "20", "3", "25").total.toPlainString());
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void suggestionAloneIsNotAnActualCount() {
+        InventoryCountQuantity.fromInput("", "25", "", "25");
+    }
+
     @Test(expected = IllegalArgumentException.class)
     public void packagingCountMustBeAnInteger() {
         InventoryCountQuantity.fromInput("1.5", "30", "");

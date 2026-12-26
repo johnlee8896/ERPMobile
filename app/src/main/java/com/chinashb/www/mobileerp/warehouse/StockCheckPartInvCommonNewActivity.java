@@ -167,6 +167,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     private long lotId;
     private long statusId;
     private String itemScanX = "";
+    private String suggestedPerPackage = "";
 
     private String scanFor = "";
     private boolean legacyTaskScanRequired;
@@ -1149,7 +1150,8 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         return true;
     }
 
-    private void selectItem(JSONObject item) {
+    private void selectItem(JSONObject item, String scannedLabel) {
+        itemScanX = scannedLabel == null ? "" : scannedLabel;
         itemId = item.optLong("Item_ID", 0);
         ivId = item.optLong("IV_ID", 0);
         psId = item.optLong("PS_ID", 0);
@@ -1168,26 +1170,34 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         String inventory = candidateInventory(item);
         tvBookInventory.setText(inventory.isEmpty() ? "......" : inventory);
         etManualLotNo.setText("");
-        // 条码只识别物料，不替盘点员录入箱数、每箱量、散件或实盘数。
+        // 扫码只预填可编辑的每件数量；完整件数、散件和实盘合计仍由现场人员确认。
         etN.setText("");
-        etPN.setText("");
+        suggestedPerPackage = scannedLabel == null ? "" : candidateQuantity(item, "SinglePackageQtySuggested");
+        if ("0".equals(suggestedPerPackage) || suggestedPerPackage.startsWith("-")) {
+            suggestedPerPackage = "";
+        }
+        etPN.setText(suggestedPerPackage);
         etDQ.setText("");
         realQtyTextView.setText("");
         etRemark.setText("");
     }
 
     private String candidateInventory(JSONObject item) {
-        if (item.isNull("InventoryQty")) {
+        return candidateQuantity(item, "InventoryQty");
+    }
+
+    private String candidateQuantity(JSONObject item, String key) {
+        if (item.isNull(key)) {
             return "";
         }
         try {
-            return new BigDecimal(item.getString("InventoryQty")).stripTrailingZeros().toPlainString();
+            return new BigDecimal(item.getString(key)).stripTrailingZeros().toPlainString();
         } catch (JSONException | NumberFormatException e) {
             return "";
         }
     }
 
-    private void showItemCandidateDialog(List<JSONObject> items) {
+    private void showItemCandidateDialog(List<JSONObject> items, String scannedLabel) {
         String[] names = new String[items.size()];
         for (int i = 0; i < items.size(); i++) {
             JSONObject item = items.get(i);
@@ -1217,7 +1227,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         new AlertDialog.Builder(this)
                 .setTitle("请核对并选择物料")
                 .setItems(names, (dialog, which) -> {
-                    selectItem(items.get(which));
+                    selectItem(items.get(which), scannedLabel);
                     requestScannerInputFocus();
                     if (countCategory == 1) {
                         scanFor = "";
@@ -1966,11 +1976,10 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         if (savedItemScanSet.contains(barcode)) {
             isProcessingScan = false;
             inputEditText.setText("");
-            ToastUtil.showFailureShort("该标签已保存，请勿重复盘点");
+            ToastUtil.showFailureShort("该标签已做过盘点录入，请勿重复");
             return;
         }
-        itemScanX = barcode;
-        new ResolveItemAsyncTask().execute(barcode);
+        new ResolveItemAsyncTask(barcode).execute();
     }
 
     private void saveCurrentItem() {
@@ -2052,7 +2061,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
 
     private InventoryCountQuantity readCountQuantity() {
         return InventoryCountQuantity.fromInput(etN.getText().toString(),
-                etPN.getText().toString(), etDQ.getText().toString());
+                etPN.getText().toString(), etDQ.getText().toString(), suggestedPerPackage);
     }
 
     private long optLong(JSONObject json, String key) {
@@ -2091,6 +2100,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         lotId = 0;
         statusId = 0;
         itemScanX = "";
+        suggestedPerPackage = "";
         tvItemCode.setText("......");
         tvItemName.setText("......");
         tvManuLotno.setText("......");
@@ -2785,13 +2795,13 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 if (currentItems.isEmpty()) {
                     ToastUtil.showFailureShort("没有查询到物料");
                 } else if (currentItems.size() == 1) {
-                    selectItem(currentItems.get(0));
+                    selectItem(currentItems.get(0), null);
                     if (countCategory == 1) {
                         scanFor = "";
                     }
                     requestScannerInputFocus();
                 } else {
-                    showItemCandidateDialog(currentItems);
+                    showItemCandidateDialog(currentItems, null);
                 }
             } catch (Exception e) {
                 ToastUtil.showFailureShort("查询物料结果解析失败");
@@ -3422,11 +3432,17 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     }
 
     private class ResolveItemAsyncTask extends AsyncTask<String, Void, WsResult> {
+        private final String barcode;
+
+        ResolveItemAsyncTask(String barcode) {
+            this.barcode = barcode;
+        }
+
         @Override
         protected WsResult doInBackground(String... params) {
             try {
                 JSONObject json = buildBaseInventoryJson();
-                json.put("ScanX", params[0]);
+                json.put("ScanX", barcode);
                 return WebServiceUtil.op_CheckInventory_ResolveItemV3_New(json.toString());
             } catch (Exception e) {
                 return null;
@@ -3452,12 +3468,12 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     currentItems.add(items.getJSONObject(i));
                 }
                 if (currentItems.size() == 1) {
-                    selectItem(currentItems.get(0));
+                    selectItem(currentItems.get(0), barcode);
                     if (countCategory == 1) {
                         scanFor = "";
                     }
                 } else {
-                    showItemCandidateDialog(currentItems);
+                    showItemCandidateDialog(currentItems, barcode);
                 }
             } catch (Exception e) {
                 ToastUtil.showFailureShort("解析物料结果失败");
