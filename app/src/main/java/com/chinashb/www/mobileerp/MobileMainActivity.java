@@ -44,6 +44,7 @@ import com.chinashb.www.mobileerp.utils.MobileFeaturePermissionStore;
 import com.chinashb.www.mobileerp.utils.LanguageHelper;
 import com.chinashb.www.mobileerp.utils.StringConstantUtil;
 import com.chinashb.www.mobileerp.utils.ToastUtil;
+import com.chinashb.www.mobileerp.warehouse.StockCheckPartInvCommonNewActivity;
 import com.chinashb.www.mobileerp.warehouse.StockPartMainActivity;
 import com.chinashb.www.mobileerp.warehouse.StocktakeFinanceActivity;
 import com.chinashb.www.mobileerp.widget.CommAlertDialog;
@@ -472,6 +473,17 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
             }
 
             if (StocktakeFinanceActivity.openForFinance(this, 1)) {
+                return;
+            }
+            // 注塑、冲制的操作员直接进入任务码盘点，不开放旧零件仓菜单。
+            // 这里用当前所选车间分流；盘点任务和作业权限仍由服务端核对。
+            UserInfoEntity currentUser = UserSingleton.get().getUserInfo();
+            String currentBuName = currentUser == null ? null : currentUser.getBu_Name();
+            if (currentBuName != null && (currentBuName.contains("注塑") || currentBuName.contains("冲制"))) {
+                Intent intent = new Intent(this, StockCheckPartInvCommonNewActivity.class);
+                intent.putExtra("Ac_Type", 1);
+                intent.putExtra(IntentConstant.Intent_Extra_check_part, true);
+                startActivity(intent);
                 return;
             }
 //            if (judgeStockPermit()) return;
