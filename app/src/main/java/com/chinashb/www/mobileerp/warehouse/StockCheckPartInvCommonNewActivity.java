@@ -1188,6 +1188,14 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     + "  " + item.optString("ItemName", "")
                     + "\n版本 " + item.optString("ItemVersion", "")
                     + "  状态 " + item.optString("StatusName", String.valueOf(item.optInt("Status_ID", 0)));
+            String lot = item.optString("LotNo", "").trim();
+            if (!TextUtils.isEmpty(lot)) {
+                names[i] += "\n批次 " + lot;
+            }
+            long ps = item.optLong("PS_ID", 0);
+            if (ps > 0) {
+                names[i] += "  PS " + ps;
+            }
         }
         new AlertDialog.Builder(this)
                 .setTitle("请核对并选择物料")
