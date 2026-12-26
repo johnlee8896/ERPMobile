@@ -24,6 +24,7 @@ import android.widget.Toast;
 import com.chinashb.www.mobileerp.basicobject.UserInfoEntity;
 import com.chinashb.www.mobileerp.basicobject.WsResult;
 import com.chinashb.www.mobileerp.bean.BUItemBean;
+import com.chinashb.www.mobileerp.bean.MobileFeatureItemBean;
 import com.chinashb.www.mobileerp.bean.MobileFeatureMenuBean;
 import com.chinashb.www.mobileerp.bean.StockPermittedBean;
 import com.chinashb.www.mobileerp.bucompanydelivery.NewPartBuCompanyDeliverySystemActivity;
@@ -91,6 +92,8 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
     private NetWorkReceiver netWorkReceiver;
     private boolean isFromNamePwdCheck = false;
     private boolean mobileFeatureMenuLoadStarted;
+    private boolean partStocktakeGrantLoading;
+    private static final String PART_STOCKTAKE_DIRECT = "PART_STOCKTAKE_DIRECT";
 
     /**
      * 获取当前app version code
@@ -237,20 +240,23 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
         new MobileFeatureMenuAsyncTask().execute();
     }
 
+    private MobileFeatureMenuBean fetchMobileFeatureMenu(int hrId) {
+        WsResult result = WebServiceUtil.op_Get_Mobile_Feature_Menu(hrId);
+        if (result == null || !result.getResult() || TextUtils.isEmpty(result.getInfo())) {
+            return null;
+        }
+        try {
+            return JsonUtil.parseJsonToObject(result.getInfo(), MobileFeatureMenuBean.class);
+        } catch (Exception e) {
+            Log.e("MobileFeatureMenu", "解析人员功能按钮失败", e);
+            return null;
+        }
+    }
+
     private class MobileFeatureMenuAsyncTask extends AsyncTask<Void, Void, MobileFeatureMenuBean> {
         @Override
         protected MobileFeatureMenuBean doInBackground(Void... voids) {
-            WsResult result = WebServiceUtil.op_Get_Mobile_Feature_Menu(
-                    UserSingleton.get().getHRID());
-            if (result == null || !result.getResult() || TextUtils.isEmpty(result.getInfo())) {
-                return null;
-            }
-            try {
-                return JsonUtil.parseJsonToObject(result.getInfo(), MobileFeatureMenuBean.class);
-            } catch (Exception e) {
-                Log.e("MobileFeatureMenu", "解析人员功能按钮失败", e);
-                return null;
-            }
+            return fetchMobileFeatureMenu(UserSingleton.get().getHRID());
         }
 
         @Override
@@ -263,6 +269,50 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
                 Log.i("MobileFeatureMenu", menu.getSyncMessage());
             }
         }
+    }
+
+    private void checkPartStocktakeGrant(int hrId, int buId) {
+        if (partStocktakeGrantLoading) {
+            return;
+        }
+        partStocktakeGrantLoading = true;
+        new AsyncTask<Void, Void, MobileFeatureMenuBean>() {
+            @Override
+            protected MobileFeatureMenuBean doInBackground(Void... params) {
+                // 每次查实时人工授权，不用旧菜单的缓存或默认放行逻辑。
+                return fetchMobileFeatureMenu(hrId);
+            }
+
+            @Override
+            protected void onPostExecute(MobileFeatureMenuBean menu) {
+                partStocktakeGrantLoading = false;
+                UserSingleton user = UserSingleton.get();
+                UserInfoEntity current = user.getUserInfo();
+                if (isFinishing() || isDestroyed() || !user.hasLogin() || user.getHRID() != hrId
+                        || current == null || current.getBu_ID() != buId || user.isStockPermit()) {
+                    return;
+                }
+                if (menu == null || menu.getHrId() != hrId) {
+                    ToastUtil.showToastShort("暂时无法核对新版盘点授权，请重试");
+                    return;
+                }
+                // 独立入口不依赖旧菜单总开关，也不因历史使用记录自动授权。
+                if (menu.getFeatures() != null) {
+                    for (MobileFeatureItemBean feature : menu.getFeatures()) {
+                        if (feature != null && "PART".equals(feature.getGroupCode())
+                                && PART_STOCKTAKE_DIRECT.equals(feature.getFeatureCode())
+                                && "MANUAL_ALLOW".equals(feature.getSourceType())) {
+                            Intent intent = new Intent(MobileMainActivity.this, StockCheckPartInvCommonNewActivity.class);
+                            intent.putExtra("Ac_Type", 1);
+                            intent.putExtra(IntentConstant.Intent_Extra_check_part, true);
+                            startActivity(intent);
+                            return;
+                        }
+                    }
+                }
+                ToastUtil.showToastShort("当前账号未开通新版盘点入口，请联系管理员");
+            }
+        }.execute();
     }
 
     private void initVersion() {
@@ -475,20 +525,15 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
             if (StocktakeFinanceActivity.openForFinance(this, 1)) {
                 return;
             }
-            // 注塑、冲制的操作员直接进入任务码盘点，不开放旧零件仓菜单。
-            // 这里用当前所选车间分流；盘点任务和作业权限仍由服务端核对。
-            UserInfoEntity currentUser = UserSingleton.get().getUserInfo();
-            String currentBuName = currentUser == null ? null : currentUser.getBu_Name();
-            if (currentBuName != null && (currentBuName.contains("注塑") || currentBuName.contains("冲制"))) {
-                Intent intent = new Intent(this, StockCheckPartInvCommonNewActivity.class);
-                intent.putExtra("Ac_Type", 1);
-                intent.putExtra(IntentConstant.Intent_Extra_check_part, true);
-                startActivity(intent);
-                return;
-            }
-//            if (judgeStockPermit()) return;
             if (!UserSingleton.get().isStockPermit()) {
-                ToastUtil.showToastShort("您暂无权限进此页面!");
+                // 旧仓库权限优先沿用旧菜单；仅无旧权限的注塑、冲制人员查独立授权。
+                UserInfoEntity currentUser = UserSingleton.get().getUserInfo();
+                String currentBuName = currentUser == null ? null : currentUser.getBu_Name();
+                if (currentBuName != null && (currentBuName.contains("注塑") || currentBuName.contains("冲制"))) {
+                    checkPartStocktakeGrant(UserSingleton.get().getHRID(), currentUser.getBu_ID());
+                } else {
+                    ToastUtil.showToastShort("您暂无权限进此页面!");
+                }
                 return;
             }
 
