@@ -22,9 +22,25 @@ public class InventoryCountQuantityTest {
         assertEquals("1.07", InventoryCountQuantity.fromInput("2", "0.35", "0.37").total.toPlainString());
     }
 
+    @Test public void looseOnlyAcceptsBlankAndZeroPackageFields() {
+        for (String packages : new String[]{"", "0"}) {
+            for (String perPackage : new String[]{"", "0.0"}) {
+                InventoryCountQuantity quantity = InventoryCountQuantity.fromInput(packages, perPackage, "5.5");
+                assertEquals(0, quantity.packageCount);
+                assertEquals(0, quantity.perPackage.signum());
+                assertEquals("5.5", quantity.total.toPlainString());
+            }
+        }
+    }
+
     @Test(expected = IllegalArgumentException.class)
     public void partialPackageEntryIsRejected() {
         InventoryCountQuantity.fromInput("2", "", "5");
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void positivePerPackageStillRequiresPackageCount() {
+        InventoryCountQuantity.fromInput("", "30", "5");
     }
 
     @Test(expected = IllegalArgumentException.class)

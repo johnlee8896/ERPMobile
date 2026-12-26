@@ -23,15 +23,17 @@ final class InventoryCountQuantity {
         if (packages.isEmpty() && per.isEmpty() && pieces.isEmpty()) {
             throw new IllegalArgumentException("请手工填写整箱数量和每箱数量，或填写散件数");
         }
-        if (packages.isEmpty() != per.isEmpty()) {
-            throw new IllegalArgumentException("整箱数和每箱数量请一起填写；没有整箱时只填散件数");
-        }
         try {
             int n = packages.isEmpty() ? 0 : Integer.parseInt(packages);
             BigDecimal pn = decimal(per);
             BigDecimal dq = decimal(pieces);
             if (n < 0 || pn.signum() < 0 || dq.signum() < 0) {
                 throw new IllegalArgumentException("盘点数量不能为负数");
+            }
+            // 纯散件时，两项整箱数据可留空或填0；例如0、空、5按0×0+5提交。
+            boolean looseOnly = n == 0 && pn.signum() == 0 && dq.signum() > 0;
+            if (packages.isEmpty() != per.isEmpty() && !looseOnly) {
+                throw new IllegalArgumentException("整箱数和每箱数量请一起填写；没有整箱时只填散件数");
             }
             return new InventoryCountQuantity(n, pn, dq);
         } catch (NumberFormatException e) {
