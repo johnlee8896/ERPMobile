@@ -102,6 +102,7 @@ public class StockInActivity extends BaseActivity implements View.OnClickListene
     private boolean isProcessingBoxScan = false;
     private boolean isProcessingIstScan = false;
     private boolean isExecutingWarehouseIn = false;
+    private boolean isCheckingLocationConfirmPolicy;
     private AlertDialog locationConfirmation;
     // IstName in BoxItemEntity is overwritten by the actual location after scanning.
     private final HashMap<Long, String> recommendations = new HashMap<>();
@@ -381,7 +382,12 @@ public class StockInActivity extends BaseActivity implements View.OnClickListene
     }
 
     private void handleIntoWareHouse() {
-        if (isExecutingWarehouseIn || isProcessingIstScan || isProcessingBoxScan || locationConfirmation != null) {
+        handleIntoWareHouse(null);
+    }
+
+    private void handleIntoWareHouse(Boolean requireLocationConfirm) {
+        if (isExecutingWarehouseIn || isProcessingIstScan || isProcessingBoxScan
+                || isCheckingLocationConfirmPolicy || locationConfirmation != null) {
             return;
         }
         if (boxItemEntityList.size() > 0) {
@@ -399,7 +405,7 @@ public class StockInActivity extends BaseActivity implements View.OnClickListene
             }
             if (selectedcount > 0) {
                 if (UserSingleton.get().getHRID() > 0 && !TextUtils.isEmpty(UserSingleton.get().getHRName())){
-                    confirmOrStartWarehouseIn(buildSelectedBoxItemList());
+                    confirmOrStartWarehouseIn(buildSelectedBoxItemList(), requireLocationConfirm);
                 }else{
                     CommAlertDialog.DialogBuilder builder = new CommAlertDialog.DialogBuilder(StockInActivity.this)
                             .setTitle("").setMessage("您当前程序账号有误，需重新登录！").setOperationResult(false)
@@ -431,7 +437,11 @@ public class StockInActivity extends BaseActivity implements View.OnClickListene
         }
     }
 
-    private void confirmOrStartWarehouseIn(List<BoxItemEntity> selectedItems) {
+    private void confirmOrStartWarehouseIn(List<BoxItemEntity> selectedItems, Boolean requireLocationConfirm) {
+        if (Boolean.FALSE.equals(requireLocationConfirm)) {
+            startWarehouseIn(selectedItems);
+            return;
+        }
         BoxItemEntity firstMismatch = null;
         int mismatchCount = 0;
         for (BoxItemEntity item : selectedItems) {
@@ -444,6 +454,11 @@ public class StockInActivity extends BaseActivity implements View.OnClickListene
         }
         if (firstMismatch == null) {
             startWarehouseIn(selectedItems);
+            return;
+        }
+        // 只有存在真实推荐库位差异才查名单，不给正常匹配的入库增加请求。
+        if (requireLocationConfirm == null) {
+            checkLocationConfirmPolicy();
             return;
         }
 
@@ -466,6 +481,39 @@ public class StockInActivity extends BaseActivity implements View.OnClickListene
         locationConfirmation.setOnCancelListener(dialog -> cancelLocation(selectedItems));
         locationConfirmation.setOnDismissListener(dialog -> locationConfirmation = null);
         locationConfirmation.show();
+    }
+
+    private void checkLocationConfirmPolicy() {
+        final int operatorId = UserSingleton.get().getHRID();
+        isCheckingLocationConfirmPolicy = true;
+        warehouseInButton.setEnabled(false);
+        new AsyncTask<Void, Void, Boolean>() {
+            @Override
+            protected Boolean doInBackground(Void... ignored) {
+                try {
+                    WsResult policy = WebServiceUtil.op_Get_Income_Location_Confirm(operatorId);
+                    // 只有服务端明确返回0才跳过。未发布、超时或异常时保留原来的确认。
+                    return policy == null || !policy.getResult() || !"0".equals(policy.getInfo());
+                } catch (RuntimeException e) {
+                    android.util.Log.w("StockInActivity", "Location confirmation lookup failed", e);
+                    return true;
+                }
+            }
+
+            @Override
+            protected void onPostExecute(Boolean requireLocationConfirm) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                isCheckingLocationConfirmPolicy = false;
+                warehouseInButton.setEnabled(true);
+                if (operatorId != UserSingleton.get().getHRID()) {
+                    return;
+                }
+                // 查询期间可能改变勾选，按当前选中项重新校验，不提交旧列表。
+                handleIntoWareHouse(requireLocationConfirm);
+            }
+        }.execute();
     }
 
     private void startWarehouseIn(List<BoxItemEntity> selectedItems) {
@@ -531,7 +579,7 @@ public class StockInActivity extends BaseActivity implements View.OnClickListene
             ToastUtil.showFailureLong("上个标签还未完成入库，请先重新扫描库位。");
             return;
         }
-        if (locationConfirmation != null || isProcessingIstScan || isExecutingWarehouseIn) {
+        if (locationConfirmation != null || isProcessingIstScan || isExecutingWarehouseIn || isCheckingLocationConfirmPolicy) {
             clearScanInput();
             ToastUtil.showFailureShort("当前入库尚未完成，请稍后再扫描标签。");
             return;
@@ -557,7 +605,8 @@ public class StockInActivity extends BaseActivity implements View.OnClickListene
     }
 
     private void startIstScan(String content) {
-        if (TextUtils.isEmpty(content) || isProcessingIstScan || isExecutingWarehouseIn || locationConfirmation != null) {
+        if (TextUtils.isEmpty(content) || isProcessingIstScan || isExecutingWarehouseIn
+                || isCheckingLocationConfirmPolicy || locationConfirmation != null) {
             return;
         }
         if (isProcessingBoxScan || !pendingBoxScanQueue.isEmpty()) {

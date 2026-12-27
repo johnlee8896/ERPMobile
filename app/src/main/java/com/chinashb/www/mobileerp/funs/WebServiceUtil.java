@@ -9287,4 +9287,11 @@ public class WebServiceUtil {
         SoapSerializationEnvelope envelope = invokeSupplierWS(propertyInfoList, webMethodName);
         return parseWebAnswer(envelope);
     }
+
+    public static WsResult op_Get_Income_Location_Confirm(int hrId) {
+        String methodName = "op_Get_Income_Location_Confirm";
+        ArrayList<PropertyInfo> properties = new ArrayList<>();
+        AddPropertyInfo(properties, "HR_ID", hrId);
+        return parseWebAnswer(invokeSupplierWS(properties, methodName));
+    }
 }
