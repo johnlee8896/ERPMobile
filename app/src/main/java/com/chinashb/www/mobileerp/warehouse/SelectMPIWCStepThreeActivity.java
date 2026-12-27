@@ -105,6 +105,15 @@ public class SelectMPIWCStepThreeActivity extends BaseActivity {
             changeLineButton.setOnClickListener(view -> chooseLineGroup(buId));
             action = "日计划选择";
             initActionDailyPlan();
+            // 点“新计划”后，没有可用产线就直接打开一次选择，返回页面时不连续跳转。
+            // 同车间已记住产线则由 showPlan 直接加载计划；任何计划仍由操作员主动选择。
+            if (savedInstanceState == null && selectWorkCenter == null) {
+                if (selectedLineGroup == null) {
+                    chooseLineGroup(buId);
+                } else {
+                    chooseWorkCenter(selectedLineGroup);
+                }
+            }
             return;
         }
         selectWorkCenter = (WorkCenter) intent.getSerializableExtra("wc");
