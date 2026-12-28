@@ -316,6 +316,10 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
         attendanceTextView.setOnClickListener(this);
         nucleinTextView.setOnClickListener(this);
         versionTextView.setOnClickListener(this);
+        versionTextView.setOnLongClickListener(view -> {
+            startActivity(new Intent(this, com.chinashb.www.mobileerp.commonactivity.ScannerTestActivity.class));
+            return true;
+        });
         printTextView.setOnClickListener(this);
         zebra328PlusDebugTextView.setOnClickListener(this);
         getImageTextView.setOnClickListener(this);

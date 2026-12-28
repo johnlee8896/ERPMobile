@@ -31,6 +31,12 @@
             android:name=".MobileMainActivity"
             android:screenOrientation="portrait" />
 
+        <activity
+            android:name=".commonactivity.ScannerTestActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="stateAlwaysHidden|adjustResize" />
+
         <!--成品部门领料，扫非托盘领 页面-->
         <activity
             android:name=".warehouse.StockProductDepartmentInActivity"
