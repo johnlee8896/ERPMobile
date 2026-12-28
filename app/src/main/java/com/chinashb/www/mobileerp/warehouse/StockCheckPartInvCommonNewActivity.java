@@ -188,6 +188,8 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     private boolean injectionStocktake;
     private boolean financeStocktake;
     private long financeLineId;
+    // The newer SOAP contract returns the actual task account, not a legacy entry alias.
+    private static final int REAL_TASK_SCOPE_VERSION = 2;
     private boolean financeLocationMismatch;
     private boolean financeUnmatchedLabel;
     private JSONObject workshopRecord;
@@ -2037,6 +2039,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
 
     private JSONObject buildBaseInventoryJson() throws JSONException {
         JSONObject json = new JSONObject();
+        putTaskScopeVersion(json);
         json.put("Warehouse_ID", warehouseId);
         json.put("Bu_ID", buId);
         json.put("Ac_Type", acType);
@@ -2334,8 +2337,8 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 boolean componentLineSide = resolvedAccount == 16 && label.optInt("WorkshopBoardType") == 13
                         && (acType == 1 || acType == 13 || acType == 16);
                 if (injectionStocktake && !componentLineSide) {
-                    if (resolvedAccount != 2 && resolvedAccount != 13 && resolvedAccount != 14) {
-                        return "注塑盘点只接受成品、线边仓和在制品盘点表";
+                    if (resolvedAccount != 1 && resolvedAccount != 2 && resolvedAccount != 13 && resolvedAccount != 14) {
+                        return "注塑盘点只接受零件、成品、线边仓和在制品盘点表";
                     }
                 } else if (!componentLineSide && resolvedAccount != acType) {
                     return "任务码与当前盘点账类不一致";
@@ -2352,6 +2355,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     return blocked;
                 }
                 JSONObject query = new JSONObject();
+                putTaskScopeVersion(query);
                 query.put("Warehouse_ID", label.optInt("Warehouse_ID"));
                 query.put("Bu_ID", buId);
                 query.put("Ac_Type", resolvedAccount);
@@ -2684,6 +2688,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         }
         try {
             JSONObject json = new JSONObject();
+            putTaskScopeVersion(json);
             json.put("CountSession_ID", countSessionId);
             json.put("Warehouse_ID", warehouseId);
             json.put("Bu_ID", buId);
@@ -3165,6 +3170,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     }
 
     private void putTaskContext(JSONObject json) throws JSONException {
+        putTaskScopeVersion(json);
         json.put("Warehouse_ID", warehouseId);
         json.put("Bu_ID", buId);
         json.put("Ac_Type", acType);
@@ -3173,6 +3179,12 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         json.put("Purpose", purpose);
         if (!financeStocktake) {
             json.put("WorkshopReviewOffer", 1);
+        }
+    }
+
+    private void putTaskScopeVersion(JSONObject json) throws JSONException {
+        if (!financeStocktake) {
+            json.put("TaskScopeVersion", REAL_TASK_SCOPE_VERSION);
         }
     }
 
