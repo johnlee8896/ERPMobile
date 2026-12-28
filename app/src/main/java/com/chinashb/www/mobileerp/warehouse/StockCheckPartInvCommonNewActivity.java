@@ -186,6 +186,45 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     private String taskFirstSheetName = "";
     // 只在零件盘点入口识别注塑；确认后 acType 改为任务所属账类，入口标识不随之改变。
     private boolean injectionStocktake;
+    private boolean financeStocktake;
+    private long financeLineId;
+
+    // 财务和普通员工共用同一个盘点页面；门菜单只选择零件或成品，不授予权限。
+    public static boolean openForFinance(android.app.Activity activity, int accountType) {
+        if (!isFinanceBu()) {
+            return false;
+        }
+        Intent intent = new Intent(activity, StockCheckPartInvCommonNewActivity.class);
+        intent.putExtra("Ac_Type", accountType);
+        activity.startActivity(intent);
+        return true;
+    }
+
+    private static boolean isFinanceBu() {
+        if (UserSingleton.get().getUserInfo() == null) {
+            return false;
+        }
+        String buName = UserSingleton.get().getUserInfo().getBu_Name();
+        return buName != null && buName.contains("财务");
+    }
+
+    private WsResult callFinanceV3(String action, JSONObject json) throws JSONException {
+        UserSingleton user = UserSingleton.get();
+        // 首扫不传虚拟财务BU，服务端按已登录财务所属公司解析标签的实际BU。
+        if ("V3Task".equals(action) && ciId <= 0) {
+            json.put("Bu_ID", 0);
+        }
+        String token = user.getFinanceStocktakeToken();
+        if (TextUtils.isEmpty(token)) {
+            WsResult failure = new WsResult();
+            failure.setResult(false);
+            String error = user.getFinanceStocktakeError();
+            failure.setErrorInfo(user.isFinanceStocktakePending() ? "正在连接，请稍后重扫任务码"
+                    : (TextUtils.isEmpty(error) ? "本次登录未取得抽盘会话，请重新登录后扫码" : error));
+            return failure;
+        }
+        return WebServiceUtil.callFinanceStocktake(getApplicationContext(), action, token, json.toString());
+    }
     // 记住本页同一张表最近校验通过的库位码，不沿用上一任务的单元、版本或权限。
     private String injectionLocationBarcode = "";
     private String injectionLocationName = "";
@@ -218,6 +257,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
 
 
     private void getExtras() {
+        financeStocktake = !isHangzhouMode() && isFinanceBu();
         if (isHangzhouMode()) {
             buId = HangzhouStocktakeMainActivity.STOCKTAKE_BU_ID;
             acType = HangzhouStocktakeMainActivity.STOCKTAKE_AC_TYPE;
@@ -236,7 +276,8 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         if (titleLayoutManagerView != null) {
             titleLayoutManagerView.setTitle(isHangzhouMode()
                     ? "杭州胜华波盘点 - 物控仓"
-                    : (acType == 2 ? "成品统一盘点（新）" : "零件盘点（新）"));
+                    : (acType == 2 ? "成品统一盘点（新）" : "零件盘点（新）")
+                            + (financeStocktake ? " · 财务抽盘" : ""));
         }
     }
 
@@ -459,6 +500,9 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         outState.putInt("compareMode", compareMode);
         outState.putBoolean("canInput", canInput);
         outState.putString("taskFirstSheetName", taskFirstSheetName);
+        if (financeStocktake) {
+            outState.putInt("financeTaskBuId", buId);
+        }
         outState.putInt("lastCompletedTaskNo", lastCompletedTaskNo);
         outState.putString("injectionLocationBarcode", injectionLocationBarcode);
         outState.putString("injectionLocationName", injectionLocationName);
@@ -492,6 +536,9 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         countSessionId = savedInstanceState.getLong("countSessionId", 0);
         countSessionName = savedInstanceState.getString("countSessionName", "");
         ciId = savedInstanceState.getLong("ciId", 0);
+        if (financeStocktake) {
+            buId = savedInstanceState.getInt("financeTaskBuId", buId);
+        }
         taskFirstSheetName = savedInstanceState.getString("taskFirstSheetName", "");
         lastCompletedTaskNo = savedInstanceState.getInt("lastCompletedTaskNo", 0);
         if (injectionStocktake && ciId > 0) {
@@ -1167,6 +1214,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     }
 
     private void selectItem(JSONObject item, String scannedLabel) {
+        financeLineId = financeStocktake ? item.optLong("CII_ID") : 0;
         itemScanX = scannedLabel == null ? "" : scannedLabel;
         itemId = item.optLong("Item_ID", 0);
         ivId = item.optLong("IV_ID", 0);
@@ -1238,6 +1286,10 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             String inventory = candidateInventory(item);
             if (!inventory.isEmpty()) {
                 names[i] += "\nERP库存 " + inventory;
+            }
+            if (financeStocktake) {
+                names[i] += "\n初盘明细 " + item.optLong("CII_ID")
+                        + "  标签 " + item.optString("AuditScanCode", "");
             }
         }
         new AlertDialog.Builder(this)
@@ -1897,7 +1949,8 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         if (taskModeSwitchButton == null) {
             return;
         }
-        boolean supported = AUTO_TASK_ASSIGNMENT_ENABLED && countCategory == 1 && (acType == 1 || acType == 2);
+        boolean supported = !financeStocktake && AUTO_TASK_ASSIGNMENT_ENABLED
+                && countCategory == 1 && (acType == 1 || acType == 2);
         taskModeSwitchButton.setVisibility(supported ? View.VISIBLE : View.GONE);
         if (!supported) {
             return;
@@ -2034,6 +2087,9 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     }
 
     private void refreshLocationResult() {
+        if (financeStocktake) {
+            return;
+        }
         if (ciId <= 0 || istId <= 0) {
             ToastUtil.showFailureShort("请先扫描库位");
             return;
@@ -2042,6 +2098,9 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     }
 
     private void completeLocation() {
+        if (financeStocktake) {
+            return;
+        }
         if (isCompleting) {
             return;
         }
@@ -2109,6 +2168,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     }
 
     private void resetLocationItemState() {
+        financeLineId = 0;
         itemId = 0;
         ivId = 0;
         psId = 0;
@@ -2183,7 +2243,8 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     // 首扫由服务端按标签所属表查真实账类；仍传登录 BU，不能跨车间。
                     request.put("Ac_Type", 0);
                 }
-                WsResult resolved = WebServiceUtil.op_CheckInventory_TaskLabelResolveV3_New(request.toString());
+                WsResult resolved = financeStocktake ? callFinanceV3("V3Task", request)
+                        : WebServiceUtil.op_CheckInventory_TaskLabelResolveV3_New(request.toString());
                 if (resolved == null || !resolved.getResult()) {
                     return resolved == null ? "未取得任务码信息，请重试" : resolved.getErrorInfo();
                 }
@@ -2191,7 +2252,8 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 label = firstObject(resolvedTask, "Label");
                 int resolvedAccount = label == null ? 0 : label.optInt("Ac_Type");
                 if (label == null || label.optLong("LabelCI_ID") != request.optLong("LabelCI_ID")
-                        || label.optInt("No") != request.optInt("No") || label.optInt("Bu_ID") != buId
+                        || label.optInt("No") != request.optInt("No")
+                        || (!financeStocktake && label.optInt("Bu_ID") != buId)
                         || label.optInt("Warehouse_ID") <= 0
                         || label.optLong("CountSession_ID") <= 0) {
                     return "任务码未能匹配当前车间及盘点账类";
@@ -2205,6 +2267,11 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     }
                 } else if (!componentLineSide && resolvedAccount != acType) {
                     return "任务码与当前盘点账类不一致";
+                }
+                if (financeStocktake) {
+                    session = label;
+                    sheet = label;
+                    return null;
                 }
                 currentUnit = normalTaskUnit(resolvedTask);
                 String blocked = taskScanBlockedReason(resolvedTask, label, currentUnit);
@@ -2266,7 +2333,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             }
             String sheetName = sheet.optString("CI_Name", "").trim();
             if (TextUtils.isEmpty(sheetName)) {
-                sheetName = "盘点表 #" + sheet.optLong("CI_ID");
+                sheetName = "盘点表 #" + sheet.optLong("CI_ID", label.optLong("LabelCI_ID"));
             }
             final String confirmedJobName = jobName;
             final String confirmedSheetName = sheetName;
@@ -2280,15 +2347,19 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     .setMessage("作业：" + jobName + "\n盘点表：" + sheetName
                             + scopeLine
                             + "\n任务号：" + label.optInt("No")
-                            + "\n\n确定后开始正常盘点，本次进入只接受这张表的任务码。")
+                            + (financeStocktake ? "\n\n确定后开始财务抽盘，本次进入只接受这张表的任务码。"
+                            : "\n\n确定后开始正常盘点，本次进入只接受这张表的任务码。"))
                     .setPositiveButton("确定", (d, which) -> {
                         // 例如先确认表101的1号，之后表101的2号可扫，表102的1号必须拒绝。
                         warehouseId = label.optInt("Warehouse_ID");
+                        if (financeStocktake) {
+                            buId = label.optInt("Bu_ID");
+                        }
                         if (injectionStocktake || (label.optInt("Ac_Type") == 16 && confirmedBoardType == 13)) {
                             acType = label.optInt("Ac_Type");
                         }
                         countSessionId = session.optLong("CountSession_ID");
-                        ciId = sheet.optLong("CI_ID");
+                        ciId = sheet.optLong("CI_ID", label.optLong("LabelCI_ID"));
                         workshopBoardType = confirmedBoardType;
                         countSessionName = confirmedJobName;
                         taskFirstSheetName = confirmedSheetName;
@@ -2340,7 +2411,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         if (label != null && label.optInt("LabelStatus", -1) == 2) {
             return "当前任务码已作废，请扫描其他任务码";
         }
-        if (unit == null) {
+        if (financeStocktake || unit == null) {
             return null;
         }
         String location = unit.optString("LocationName", "").trim();
@@ -2389,6 +2460,9 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         protected WsResult doInBackground(String... params) {
             try {
                 JSONObject json = parseTaskCode(params[0]);
+                if (financeStocktake && json != null) {
+                    return callFinanceV3("V3Task", json);
+                }
                 return json == null ? null
                         : WebServiceUtil.op_CheckInventory_TaskLabelResolveV3_New(json.toString());
             } catch (Exception e) {
@@ -2487,6 +2561,13 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     private class ConfirmTaskAsyncTask extends AsyncTask<String, Void, WsResult> {
         @Override
         protected WsResult doInBackground(String... params) {
+            if (financeStocktake) {
+                try {
+                    return callFinanceV3("V3Task", new JSONObject(params[0]));
+                } catch (JSONException invalid) {
+                    return null;
+                }
+            }
             return WebServiceUtil.op_CheckInventory_TaskLabelResolveV3_New(params[0]);
         }
 
@@ -2783,7 +2864,8 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 JSONObject json = new JSONObject(queryScope);
                 json.put("SearchText", params[0]);
                 json.put("SearchPage", params[1]);
-                return WebServiceUtil.op_CheckInventory_ItemSearchV3_New(json.toString());
+                return financeStocktake ? callFinanceV3("V3ItemSearch", json)
+                        : WebServiceUtil.op_CheckInventory_ItemSearchV3_New(json.toString());
             } catch (Exception e) {
                 return null;
             }
@@ -2815,7 +2897,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                         String identity = returnedItemId + ":" + item.optLong("IV_ID") + ":" + item.optLong("PS_ID")
                                 + ":" + item.optLong("Product_ID") + ":" + item.optLong("LotID")
                                 + ":" + item.optLong("Status_ID");
-                        if (seen.add(identity)) {
+                        if (financeStocktake || seen.add(identity)) {
                             currentItems.add(item);
                         }
                     }
@@ -3372,7 +3454,8 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             try {
                 JSONObject json = buildBaseInventoryJson();
                 json.put("LocationBarcode", params[0]);
-                return WebServiceUtil.op_CheckInventory_ScanLocationV3_New(json.toString());
+                return financeStocktake ? callFinanceV3("V3Location", json)
+                        : WebServiceUtil.op_CheckInventory_ScanLocationV3_New(json.toString());
             } catch (Exception e) {
                 return null;
             }
@@ -3473,7 +3556,8 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             try {
                 JSONObject json = buildBaseInventoryJson();
                 json.put("ScanX", barcode);
-                return WebServiceUtil.op_CheckInventory_ResolveItemV3_New(json.toString());
+                return financeStocktake ? callFinanceV3("V3Item", json)
+                        : WebServiceUtil.op_CheckInventory_ResolveItemV3_New(json.toString());
             } catch (Exception e) {
                 return null;
             }
@@ -3545,6 +3629,11 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 json.put("ScanX", itemScanX);
                 json.put("ManuLotNo", manuLotNo);
                 json.put("Remark", remark);
+                if (financeStocktake) {
+                    json.put("FinanceLine_ID", financeLineId);
+                    json.put("Qty", quantity.total.toPlainString());
+                    return callFinanceV3("V3Save", json);
+                }
                 return WebServiceUtil.op_CheckInventory_SaveV3_New(json.toString());
             } catch (Exception e) {
                 return null;
@@ -3566,6 +3655,22 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 }
                 if (!status.optBoolean("Accepted", true)) {
                     ToastUtil.showFailureShort(status.optString("Message", "保存未被接受"));
+                    return;
+                }
+                if (financeStocktake) {
+                    if (!status.has("FinanceHasDifference")) {
+                        ToastUtil.showFailureShort("抽盘未返回保存结果，请重试");
+                        return;
+                    }
+                    boolean difference = status.optBoolean("FinanceHasDifference");
+                    resetAllAfterComplete();
+                    clearTaskCodeState();
+                    resumeFirstTaskScan();
+                    if (difference) {
+                        ToastUtil.showToastLong("与初盘不一致，已记录差异");
+                    } else {
+                        ToastUtil.showSuccessShort("抽盘一致，已保存");
+                    }
                     return;
                 }
                 countUnitId = status.optLong("CountUnit_ID", countUnitId);
