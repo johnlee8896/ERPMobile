@@ -26,6 +26,10 @@ public class BUItemBean implements Parcelable {
     @SerializedName("Brief") private String Brief;
     @SerializedName("bu_id") private int BUId;
     @SerializedName("bu_name") private String BUName;
+    @SerializedName("Department_ID") private int departmentId;
+    @SerializedName("IsFinance") private boolean finance;
+    @SerializedName("HasWarehousePermit") private boolean warehousePermit;
+    @SerializedName("CanOpenPartStocktake") private boolean partStocktake;
 
     protected BUItemBean(Parcel in) {
         CompanyID = in.readInt();
@@ -33,6 +37,10 @@ public class BUItemBean implements Parcelable {
         Brief = in.readString();
         BUId = in.readInt();
         BUName = in.readString();
+        departmentId = in.readInt();
+        finance = in.readByte() != 0;
+        warehousePermit = in.readByte() != 0;
+        partStocktake = in.readByte() != 0;
     }
 
     public static final Creator<BUItemBean> CREATOR = new Creator<BUItemBean>() {
@@ -83,6 +91,22 @@ public class BUItemBean implements Parcelable {
         return BUName;
     }
 
+    public int getDepartmentId() {
+        return departmentId;
+    }
+
+    public boolean isFinance() {
+        return finance;
+    }
+
+    public boolean hasWarehousePermit() {
+        return warehousePermit;
+    }
+
+    public boolean canOpenPartStocktake() {
+        return partStocktake;
+    }
+
     public void setBUName(String BUName) {
         this.BUName = BUName;
     }
@@ -99,5 +123,9 @@ public class BUItemBean implements Parcelable {
         dest.writeString(Brief);
         dest.writeInt(BUId);
         dest.writeString(BUName);
+        dest.writeInt(departmentId);
+        dest.writeByte((byte) (finance ? 1 : 0));
+        dest.writeByte((byte) (warehousePermit ? 1 : 0));
+        dest.writeByte((byte) (partStocktake ? 1 : 0));
     }
 }

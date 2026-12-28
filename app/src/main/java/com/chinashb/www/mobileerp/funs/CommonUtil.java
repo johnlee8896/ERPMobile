@@ -64,6 +64,7 @@ public class CommonUtil {
     public static void doLogout(Activity activity){
         UserSingleton.get().setHangzhouStocktakeSession(null, null);
         UserSingleton.get().clearFinanceStocktakeLogin();
+        UserSingleton.get().clearAndroidEntryContext();
         MobileFeaturePermissionStore.clear(UserSingleton.get().getHRID());
         Intent intent = new Intent();
         intent.setClass(activity, LoginActivity.class);

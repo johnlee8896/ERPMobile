@@ -158,8 +158,9 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
             loadMobileFeatureMenuIfLoggedIn();
         }
 
-        GetStockPermittedListAsyncTask permittedListAsyncTask = new GetStockPermittedListAsyncTask();
-        permittedListAsyncTask.execute();
+        if (!UserSingleton.get().hasAndroidEntryContext()) {
+            new GetStockPermittedListAsyncTask().execute();
+        }
         // 2026-07-10 静默拉取备料一键出库 Batch 方法名，失败不提示
         new GetMWBatchMethodAsyncTask().execute();
 
@@ -421,6 +422,9 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
     protected void ActivityResultSelectBu(Intent data) {
         if (data != null) {
             BUItemBean buItemBean = data.getParcelableExtra("SelectItem");
+            if (UserSingleton.get().hasAndroidEntryContext()) {
+                buItemBean = UserSingleton.get().findAndroidEntryScope(buItemBean);
+            }
             if (buItemBean != null) {
                 UserInfoEntity userInfoEntity = new UserInfoEntity();
                 userInfoEntity.setBu_ID(buItemBean.getBUId());
@@ -430,6 +434,9 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
                 //todo 此处应用update
                 userInfoEntity.setHR_ID(UserSingleton.get().getHRID());
                 UserSingleton.get().setUserInfo(userInfoEntity);
+                if (UserSingleton.get().hasAndroidEntryContext()) {
+                    UserSingleton.get().selectAndroidEntryScope(buItemBean);
+                }
                 userNameTextView.setText(userInfoEntity.getBu_Name() + ":" + UserSingleton.get().getHRName());
 
                 UserSingleton.get().setHasSwitchedBu(true);
@@ -485,9 +492,11 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
             }
             UserInfoEntity currentUser = UserSingleton.get().getUserInfo();
             String currentBuName = currentUser == null ? null : currentUser.getBu_Name();
-            boolean injectionWorkshop = currentBuName != null && currentBuName.contains("注塑");
+            boolean standardEntry = UserSingleton.get().hasAndroidEntryContext();
+            boolean directPartStocktake = standardEntry ? UserSingleton.get().canOpenAndroidPartStocktake()
+                    : currentBuName != null && currentBuName.contains("注塑");
             // 只有确认没有旧仓库权限才分流；加载中或查询失败不算无权限。
-            if (injectionWorkshop && !stockPermitChecked) {
+            if (!standardEntry && directPartStocktake && !stockPermitChecked) {
                 if (stockPermitLoading) {
                     ToastUtil.showToastShort("正在核对仓库权限，请稍后再点");
                 } else {
@@ -497,7 +506,7 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
                 return;
             }
             if (!UserSingleton.get().isStockPermit()) {
-                if (injectionWorkshop) {
+                if (directPartStocktake) {
                     Intent intent = new Intent(this, StockCheckPartInvCommonNewActivity.class);
                     intent.putExtra("Ac_Type", 1);
                     intent.putExtra(IntentConstant.Intent_Extra_check_part, true);
@@ -737,15 +746,23 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
 
     private void jumpToSwitchBuActivity() {
         Intent intent = new Intent(MobileMainActivity.this, CommonSelectItemActivity.class);
-        String sql = getSqlBu();
+        if (UserSingleton.get().hasAndroidEntryContext()) {
+            String error = UserSingleton.get().getAndroidEntryError();
+            if (!TextUtils.isEmpty(error)) {
+                ToastUtil.showToastLong(error);
+                return;
+            }
+        } else {
+            // 扫码登录和旧Web站点先保留原入口，正式密码登录不再传SQL。
+            intent.putExtra("SQL", getSqlBu());
+        }
 
         List<Integer> ColWidth = new ArrayList<Integer>(Arrays.asList(50, 200, 100, 50, 180));
         List<String> ColCaption = new ArrayList<String>(Arrays.asList("Company_ID", "公司", "Brief", "Bu_ID", "车间"));
         List<String> HiddenCol = new ArrayList<String>(Arrays.asList("Company_ID", "Brief", "Bu_ID"));
 
-        String Title = "选择车间";
+        String Title = UserSingleton.get().hasAndroidEntryContext() ? "选择部门或车间" : "选择车间";
         intent.putExtra("Title", Title);
-        intent.putExtra("SQL", sql);
         intent.putExtra("ColWidthList", (Serializable) ColWidth);
         intent.putExtra("ColCaptionList", (Serializable) ColCaption);
         intent.putExtra("hiddenColList", (Serializable) HiddenCol);
@@ -813,6 +830,9 @@ public class MobileMainActivity extends BaseActivity implements View.OnClickList
 
         @Override
         protected void onPostExecute(List<StockPermittedBean> beanList) {
+            if (UserSingleton.get().hasAndroidEntryContext()) {
+                return;
+            }
             UserSingleton.get().setStockPermit(false);
             if (beanList != null) {
                 for (StockPermittedBean bean : beanList) {

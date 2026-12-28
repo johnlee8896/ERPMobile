@@ -418,7 +418,11 @@ public class CommonSelectItemActivity extends BaseActivity {
 
         @Override
         protected List<?> doInBackground(String... params) {
-            if (SQL.isEmpty()) {
+            if (fromValue == IntentConstant.Select_Search_From_Select_BU
+                    && com.chinashb.www.mobileerp.singleton.UserSingleton.get().hasAndroidEntryContext()) {
+                return com.chinashb.www.mobileerp.singleton.UserSingleton.get().getAndroidEntryScopes();
+            }
+            if (SQL == null || SQL.isEmpty()) {
                 return null;
             }
             //执行SQL

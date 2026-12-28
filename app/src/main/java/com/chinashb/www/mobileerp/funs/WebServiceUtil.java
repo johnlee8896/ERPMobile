@@ -7127,7 +7127,11 @@ public class WebServiceUtil {
     }
 
     public static WsResult getTryLogin(String name, String pw) {
-        String webMethodName = "op_Try_Login";
+        return getTryLogin(name, pw, true);
+    }
+
+    private static WsResult getTryLogin(String name, String pw, boolean withEntryContext) {
+        String webMethodName = withEntryContext ? "op_Android_LoginWithEntryContext" : "op_Try_Login";
         ArrayList<PropertyInfo> propertyInfos = new ArrayList<>();
         String crpName = "";
         String crpPw = "";
@@ -7154,13 +7158,18 @@ public class WebServiceUtil {
         }
         AddPropertyInfo(propertyInfos, "IP_Server_Address", finalUrl);
 
-        SoapSerializationEnvelope envelope = invokeSupplierWS(propertyInfos, webMethodName);
+        SoapSerializationEnvelope envelope = invokeSupplierWS(propertyInfos, webMethodName, 15000);
 
 
         //20210421 解决 登录闪退的问题
         if (envelope.bodyIn instanceof SoapFault) {
+            SoapFault fault = (SoapFault) envelope.bodyIn;
+            if (withEntryContext && fault.faultcode != null && fault.faultcode.endsWith("ActionNotSupported")) {
+                return getTryLogin(name, pw, false);
+            }
             WsResult result = new WsResult();
-            result.setErrorInfo(((SoapFault) envelope.bodyIn).faultstring);
+            result.setResult(false);
+            result.setErrorInfo(fault.faultstring);
             result.setResult(false);
             return result;
         } else {
@@ -7180,6 +7189,12 @@ public class WebServiceUtil {
                         result.setErrorInfo(obj2.getProperty("ErrorInfo").toString());
                     } else {
                         result.setID(Long.parseLong(obj2.getProperty("ID").toString()));
+                        if (withEntryContext) {
+                            String context = obj2.hasProperty("Info") && obj2.getProperty("Info") != null
+                                    ? obj2.getProperty("Info").toString() : "";
+                            // 新登录方法回执缺字段时保留失败标记，不能悄悄切回旧SQL权限名单。
+                            result.setInfo(TextUtils.isEmpty(context) ? "{}" : context);
+                        }
                         if (obj2.getProperty("HR_NO") != null) {
                             result.setHR_NO(obj2.getProperty("HR_NO").toString());
                         }

@@ -211,6 +211,9 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
     }
 
     private static boolean isFinanceBu() {
+        if (UserSingleton.get().hasAndroidEntryContext()) {
+            return UserSingleton.get().isAndroidFinanceEntry();
+        }
         if (UserSingleton.get().getUserInfo() == null) {
             return false;
         }
@@ -223,6 +226,9 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
         // 首扫不传虚拟财务BU，服务端按已登录财务所属公司解析标签的实际BU。
         if ("V3Task".equals(action) && ciId <= 0) {
             json.put("Bu_ID", 0);
+        }
+        if (user.isAndroidFinanceEntry() && user.getUserInfo() != null) {
+            json.put("FinanceCompany_ID", user.getUserInfo().getCompany_ID());
         }
         String token = user.getFinanceStocktakeToken();
         if (TextUtils.isEmpty(token)) {
@@ -2311,7 +2317,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 if (request == null || request.optLong("LabelCI_ID") <= 0 || request.optInt("No") <= 0) {
                     return "请扫描带盘点表号和任务序号的任务码";
                 }
-                if (buId <= 0 || acType <= 0) {
+                if ((!financeStocktake && buId <= 0) || acType <= 0) {
                     return "未取得当前车间或盘点账类，请返回盘点入口重试";
                 }
                 if (injectionStocktake) {

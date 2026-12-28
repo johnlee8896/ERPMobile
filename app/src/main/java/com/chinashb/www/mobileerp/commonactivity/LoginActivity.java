@@ -426,6 +426,7 @@ protected void onTextChangedSafe(CharSequence text) {
         protected void onPreExecute() {
             UserSingleton.get().setHangzhouStocktakeSession(null, null);
             UserSingleton.get().clearFinanceStocktakeLogin();
+            UserSingleton.get().clearAndroidEntryContext();
 //            progressBar.setVisibility(View.VISIBLE);
             progressDialog = new CommProgressDialog.Builder(LoginActivity.this)
                     .setTitle(getString(R.string.logining)).create();
@@ -447,6 +448,7 @@ protected void onTextChangedSafe(CharSequence text) {
 //                    e.printStackTrace();
 //                }
                 UserSingleton.get().setHRID(wsResult.getID().intValue());
+                applyAndroidEntryContext(wsResult);
                 UserSingleton.get().setHangzhouStocktakeSession(hangzhouToken, hangzhouError);
                 if (financeLoginPassword != null) {
                     int financeHrId = wsResult.getID().intValue();
@@ -489,6 +491,30 @@ protected void onTextChangedSafe(CharSequence text) {
         protected void onProgressUpdate(Void... values) {
         }
 
+    }
+
+    private void applyAndroidEntryContext(WsResult login) {
+        String info = login.getInfo();
+        if (info == null || info.isEmpty()) {
+            return; // The old login endpoint has no entry context.
+        }
+        try {
+            org.json.JSONObject context = new org.json.JSONObject(info);
+            if (!"AndroidEntryContextV1".equals(context.optString("Kind"))
+                    || context.optLong("HR_ID") != login.getID().longValue()) {
+                throw new org.json.JSONException("Unexpected entry context");
+            }
+            org.json.JSONArray scopes = context.getJSONArray("Scopes");
+            java.util.ArrayList<com.chinashb.www.mobileerp.bean.BUItemBean> entries = new java.util.ArrayList<>();
+            com.google.gson.Gson gson = new com.google.gson.Gson();
+            for (int i = 0; i < scopes.length(); i++) {
+                entries.add(gson.fromJson(scopes.getJSONObject(i).toString(), com.chinashb.www.mobileerp.bean.BUItemBean.class));
+            }
+            UserSingleton.get().setAndroidEntryContext(entries, context.optString("ErrorInfo", ""));
+        } catch (org.json.JSONException | com.google.gson.JsonParseException invalid) {
+            UserSingleton.get().setAndroidEntryContext(
+                    java.util.Collections.emptyList(), "部门权限回执不完整，请重新登录。");
+        }
     }
 
     // 后台交接不阻塞普通登录，页面只消费票据或错误，不需要再次输入密码。
