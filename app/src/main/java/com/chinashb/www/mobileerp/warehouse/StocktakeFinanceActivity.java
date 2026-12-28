@@ -300,15 +300,18 @@ public class StocktakeFinanceActivity extends BaseActivity {
         @Override
         protected void onPreExecute() {
             busy = true;
+            if ("LoginSession".equals(action)) {
+                status.setText("正在验证财务账号…");
+            }
             updateControls();
         }
 
         @Override
         protected WsResult doInBackground(String... value) {
             if ("LoginSession".equals(action)) {
-                return WebServiceUtil.openFinanceStocktakeSession(context, value[0]);
+                return WebServiceUtil.openFinanceStocktakeSession(getApplicationContext(), context, value[0]);
             }
-            return WebServiceUtil.callFinanceStocktake(action, token, value[0]);
+            return WebServiceUtil.callFinanceStocktake(getApplicationContext(), action, token, value[0]);
         }
 
         @Override

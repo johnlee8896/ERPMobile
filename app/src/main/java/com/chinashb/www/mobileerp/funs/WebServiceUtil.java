@@ -6251,16 +6251,47 @@ public class WebServiceUtil {
         return callProtectedStocktake("op_Android_Hangzhou_Stocktake", "杭州盘点", action, token, queryJson);
     }
 
-    public static WsResult callFinanceStocktake(String action, String token, String queryJson) {
-        return callProtectedStocktake("op_Android_InventoryCountFinance", "财务抽盘", action, token, queryJson);
+    public static WsResult callFinanceStocktake(android.content.Context context, String action, String token, String queryJson) {
+        WsResult failure = new WsResult();
+        failure.setResult(false);
+        if (android.os.Build.VERSION.SDK_INT < 21) {
+            failure.setErrorInfo("财务安全接口需要 Android 5.0 或更新版本。");
+            return failure;
+        }
+        final String method = "op_Android_InventoryCountFinanceSecure";
+        UserSingleton user = UserSingleton.get();
+        boolean intranet = user.isCurrentInnerNetLink() || TextUtils.equals(Current_Net_Link, "Intranet");
+        boolean test = user.isTestEnvironment();
+        // 内外网都用现有WMS的SOAP站点；敏感内容在消息内部加密，不退回旧版明文传输。
+        String endpoint = intranet ? (test ? URL_Intranet_Test : URL_Intranet) : (test ? URL_Test : URL);
+        try {
+            FinanceSoapEnvelope protection = new FinanceSoapEnvelope();
+            SoapObject body = new SoapObject(NAMESPACE, method);
+            body.addProperty("Packet", protection.seal(context, action, token, queryJson));
+            SoapSerializationEnvelope envelope = new SoapSerializationEnvelope(SoapEnvelope.VER11);
+            envelope.dotNet = true;
+            envelope.setOutputSoapObject(body);
+            HttpTransportSE transport = new HttpTransportSE(endpoint, 12000);
+            transport.debug = false;
+            transport.call(SOAP_ACTION + method, envelope);
+            WsResult wrapper = parseWebAnswer(envelope);
+            if (wrapper.getResult()) {
+                return protection.open(wrapper.getInfo());
+            }
+            // HTTP外层不是已认证业务回执，只显示固定部署或连接提示，不采信外层任意文本。
+            failure.setErrorInfo("财务安全 SOAP 未返回有效回执，请核对发布、站点证书配置及手机时间。");
+        } catch (Exception e) {
+            failure.setErrorInfo("财务安全 SOAP 连接或回执验证失败，请检查网络后重试。");
+        }
+        return failure;
     }
 
-    public static WsResult openFinanceStocktakeSession(String name, String password) {
+    public static WsResult openFinanceStocktakeSession(android.content.Context context, String name, String password) {
         try {
             org.json.JSONObject query = new org.json.JSONObject();
             query.put("HR_Name", encryptPlanLoginValue(name));
             query.put("PW", encryptPlanLoginValue(password));
-            return callFinanceStocktake("LoginSession", "", query.toString());
+            return callFinanceStocktake(context, "LoginSession", "", query.toString());
         } catch (org.json.JSONException ignored) {
             WsResult failure = new WsResult();
             failure.setResult(false);
