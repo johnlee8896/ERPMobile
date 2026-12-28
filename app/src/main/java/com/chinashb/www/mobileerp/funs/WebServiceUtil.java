@@ -1519,6 +1519,11 @@ public class WebServiceUtil {
 
 
     private static SoapSerializationEnvelope invokeSupplierWS(ArrayList<PropertyInfo> propertyInfoList, String webMethodName) {
+        return invokeSupplierWS(propertyInfoList, webMethodName, 0);
+    }
+
+    private static SoapSerializationEnvelope invokeSupplierWS(ArrayList<PropertyInfo> propertyInfoList,
+                                                              String webMethodName, int privateRequestTimeout) {
         SoapSerializationEnvelope envelope = null;
         // Create request
         SoapObject soapObject = new SoapObject(NAMESPACE, webMethodName);
@@ -1545,8 +1550,9 @@ public class WebServiceUtil {
 
         }
         boolean upgradeCheck = "CheckMobileUpgradeV2".equals(webMethodName);
-        HttpTransportSE androidHttpTransport = upgradeCheck ? new HttpTransportSE(finalUrl, 8000) : new HttpTransportSE(finalUrl);
-        androidHttpTransport.debug = !upgradeCheck;
+        int timeout = privateRequestTimeout > 0 ? privateRequestTimeout : (upgradeCheck ? 8000 : 0);
+        HttpTransportSE androidHttpTransport = timeout > 0 ? new HttpTransportSE(finalUrl, timeout) : new HttpTransportSE(finalUrl);
+        androidHttpTransport.debug = !upgradeCheck && privateRequestTimeout == 0;
         // Codex by - John - 2026-12-15 - 仓库写操作发包前登记；断网或SOAP故障不解除安装拦截。
         boolean warehouseWrite = webMethodName.regionMatches(true, 0, "op_Commit_", 0, 10)
                 || "Handle_MW_Issues_Out_To_Backup_Area".equalsIgnoreCase(webMethodName)
@@ -6259,21 +6265,15 @@ public class WebServiceUtil {
             return failure;
         }
         final String method = "op_Android_InventoryCountFinanceSecure";
-        UserSingleton user = UserSingleton.get();
-        boolean intranet = user.isCurrentInnerNetLink() || TextUtils.equals(Current_Net_Link, "Intranet");
-        boolean test = user.isTestEnvironment();
-        // 内外网都用现有WMS的SOAP站点；敏感内容在消息内部加密，不退回旧版明文传输。
-        String endpoint = intranet ? (test ? URL_Intranet_Test : URL_Intranet) : (test ? URL_Test : URL);
         try {
             FinanceSoapEnvelope protection = new FinanceSoapEnvelope();
-            SoapObject body = new SoapObject(NAMESPACE, method);
-            body.addProperty("Packet", protection.seal(context, action, token, queryJson));
-            SoapSerializationEnvelope envelope = new SoapSerializationEnvelope(SoapEnvelope.VER11);
-            envelope.dotNet = true;
-            envelope.setOutputSoapObject(body);
-            HttpTransportSE transport = new HttpTransportSE(endpoint, 12000);
-            transport.debug = false;
-            transport.call(SOAP_ACTION + method, envelope);
+            ArrayList<PropertyInfo> properties = new ArrayList<>();
+            AddPropertyInfo(properties, "Packet", protection.seal(context, action, token, queryJson));
+            SoapSerializationEnvelope envelope = invokeSupplierWS(properties, method, 12000);
+            if (envelope.bodyIn == null) {
+                failure.setErrorInfo("手机当前所连站点未返回财务 SOAP 响应，请检查网络与站点部署");
+                return failure;
+            }
             if (envelope.bodyIn instanceof SoapFault) {
                 failure.setErrorInfo("财务 SOAP 接口未就绪，请核对手机所连站点是否已发布新版接口。");
                 return failure;

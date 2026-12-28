@@ -58,6 +58,7 @@ public class StocktakeFinanceActivity extends BaseActivity {
     private String token = "";
     private boolean busy;
     private String taskBarcode = "";
+    private String scanWaitingForLogin = "";
     private String pendingSave = "";
     private JSONArray lines;
     private JSONObject task;
@@ -126,7 +127,8 @@ public class StocktakeFinanceActivity extends BaseActivity {
         saveButton = button("提交抽盘", this::saveAudit);
         page.addView(saveButton);
         setContentView(page);
-        updateFinanceLoginState();
+        status.setText("扫描任务码");
+        updateControls();
     }
 
     private TextView text(String value, int size) {
@@ -154,11 +156,14 @@ public class StocktakeFinanceActivity extends BaseActivity {
         token = user.getFinanceStocktakeToken();
         status.removeCallbacks(financeLoginRefresh);
         if (!token.isEmpty()) {
-            status.setText("扫描任务码");
+            String barcode = scanWaitingForLogin;
+            scanWaitingForLogin = "";
+            readTask(barcode);
         } else if (user.isFinanceStocktakePending()) {
             status.setText("正在连接财务 SOAP…");
             status.postDelayed(financeLoginRefresh, 300L);
         } else {
+            scanWaitingForLogin = "";
             String error = user.getFinanceStocktakeError();
             status.setText(error.isEmpty() ? "本次登录没有财务抽盘会话，请回登录页重新登录。"
                     : error + "。请回登录页重新登录后再试。");
@@ -167,7 +172,7 @@ public class StocktakeFinanceActivity extends BaseActivity {
     }
 
     private void updateControls() {
-        boolean ready = !token.isEmpty() && !busy;
+        boolean ready = !busy;
         boolean open = task != null;
         scanner.setVisibility(ready && !open ? View.VISIBLE : View.GONE);
         scanButton.setVisibility(ready && !open ? View.VISIBLE : View.GONE);
@@ -205,7 +210,12 @@ public class StocktakeFinanceActivity extends BaseActivity {
 
     private void readTask(String barcode) {
         token = UserSingleton.get().getFinanceStocktakeToken();
-        if (busy || token.isEmpty() || task != null || barcode.isEmpty()) {
+        if (busy || task != null || barcode.isEmpty()) {
+            return;
+        }
+        if (token.isEmpty()) {
+            scanWaitingForLogin = barcode;
+            updateFinanceLoginState();
             return;
         }
         try {
