@@ -382,6 +382,8 @@ protected void onTextChangedSafe(CharSequence text) {
     private class CheckNameAndPasswordAsyncTask extends AsyncTask<String, Void, Void> {
         private WsResult wsResult = null;
         private String hangzhouToken;
+        private String financeLoginName;
+        private String financeLoginPassword;
         private String hangzhouError;
         private CommProgressDialog progressDialog;
 
@@ -400,6 +402,9 @@ protected void onTextChangedSafe(CharSequence text) {
 //                }
                 wsResult = WebServiceUtil.getTryLogin(userName, password);
                 if (wsResult != null && wsResult.getResult()) {
+                    // 只从本次成功的主登录交接；不将密码存到单例、Intent或本地。
+                    financeLoginName = userName;
+                    financeLoginPassword = password;
                     // 只在普通主登录成功后交接，密码不存入全局、界面参数或本地。
                     WsResult session = WebServiceUtil.openHangzhouStocktakeSession(userName, password);
                     if (session.getResult() && wsResult.getID().equals(session.getID())) {
@@ -420,6 +425,7 @@ protected void onTextChangedSafe(CharSequence text) {
         @Override
         protected void onPreExecute() {
             UserSingleton.get().setHangzhouStocktakeSession(null, null);
+            UserSingleton.get().clearFinanceStocktakeLogin();
 //            progressBar.setVisibility(View.VISIBLE);
             progressDialog = new CommProgressDialog.Builder(LoginActivity.this)
                     .setTitle(getString(R.string.logining)).create();
@@ -442,6 +448,14 @@ protected void onTextChangedSafe(CharSequence text) {
 //                }
                 UserSingleton.get().setHRID(wsResult.getID().intValue());
                 UserSingleton.get().setHangzhouStocktakeSession(hangzhouToken, hangzhouError);
+                if (financeLoginPassword != null) {
+                    int financeHrId = wsResult.getID().intValue();
+                    int generation = UserSingleton.get().beginFinanceStocktakeLogin();
+                    new FinanceLoginHandoff(getApplicationContext(), financeHrId, generation)
+                            .executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR, financeLoginName, financeLoginPassword);
+                    financeLoginName = null;
+                    financeLoginPassword = null;
+                }
                 UserSingleton.get().setHRName(nameEditText.getText().toString());
                 if (!TextUtils.isEmpty(wsResult.getHR_NO())) {
                     UserSingleton.get().setHRNO(wsResult.getHR_NO());
@@ -475,6 +489,50 @@ protected void onTextChangedSafe(CharSequence text) {
         protected void onProgressUpdate(Void... values) {
         }
 
+    }
+
+    // 后台交接不阻塞普通登录，页面只消费票据或错误，不需要再次输入密码。
+    private static class FinanceLoginHandoff extends AsyncTask<String, Void, WsResult> {
+        private final Context context;
+        private final int hrId;
+        private final int generation;
+
+        FinanceLoginHandoff(Context context, int hrId, int generation) {
+            this.context = context;
+            this.hrId = hrId;
+            this.generation = generation;
+        }
+
+        @Override
+        protected WsResult doInBackground(String... credentials) {
+            try {
+                return WebServiceUtil.openFinanceStocktakeSession(context, credentials[0], credentials[1]);
+            } finally {
+                credentials[0] = null;
+                credentials[1] = null;
+            }
+        }
+
+        @Override
+        protected void onPostExecute(WsResult reply) {
+            String session = "";
+            String error = "财务 SOAP 未返回有效回执";
+            if (reply != null) {
+                if (!reply.getResult()) {
+                    error = reply.getErrorInfo();
+                } else if (reply.getID() != null && reply.getID().longValue() == hrId) {
+                    try {
+                        session = new org.json.JSONObject(reply.getInfo()).getString("SessionToken");
+                        error = "";
+                    } catch (org.json.JSONException e) {
+                        error = "财务 SOAP 回执缺少会话票据";
+                    }
+                } else {
+                    error = "财务回执账号与当前登录人员不一致";
+                }
+            }
+            UserSingleton.get().finishFinanceStocktakeLogin(generation, hrId, session, error);
+        }
     }
 
     //    private UserInfoEntity userInfo;

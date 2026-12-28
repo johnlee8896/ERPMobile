@@ -26,6 +26,9 @@ public class UserSingleton {
     private String hangzhouStocktakeError;
     // 财务抽盘票据只在当前手机登录内存保留，退出或换站点后重新验证。
     private String financeStocktakeToken = "";
+    private String financeStocktakeError = "";
+    private boolean financeStocktakePending;
+    private int financeLoginGeneration;
     private String HRNO;
     private String HR_IDCardNO;
     private boolean stockPermit = false;
@@ -47,7 +50,7 @@ public class UserSingleton {
     public UserSingleton setTestEnvironment(boolean testEnvironment) {
         if (this.testEnvironment != testEnvironment) {
             setHangzhouStocktakeSession(null, null);
-            financeStocktakeToken = "";
+            clearFinanceStocktakeLogin();
         }
         this.testEnvironment = testEnvironment;
         return this;
@@ -68,7 +71,7 @@ public class UserSingleton {
     public void setCurrentInnerNetLink(boolean currentInnerNetLink) {
         if (isCurrentInnerNetLink != currentInnerNetLink) {
             setHangzhouStocktakeSession(null, null);
-            financeStocktakeToken = "";
+            clearFinanceStocktakeLogin();
         }
         isCurrentInnerNetLink = currentInnerNetLink;
     }
@@ -86,8 +89,9 @@ public class UserSingleton {
     }
 
     public UserSingleton setUserInfo(UserInfoEntity userInfo) {
-        if (userInfo == null || this.userInfo == null || this.userInfo.getHR_ID() != userInfo.getHR_ID()) {
-            financeStocktakeToken = "";
+        // 首次加载本人资料、切换本人BU都不能清空主登录交接的财务票据。
+        if (userInfo == null || userInfo.getHR_ID() != HRID) {
+            clearFinanceStocktakeLogin();
         }
         this.userInfo = userInfo;
         return this;
@@ -142,7 +146,7 @@ public class UserSingleton {
     public UserSingleton setHRID(int HRID) {
         if (this.HRID != HRID) {
             setHangzhouStocktakeSession(null, null);
-            financeStocktakeToken = "";
+            clearFinanceStocktakeLogin();
         }
         this.HRID = HRID;
         return this;
@@ -165,8 +169,35 @@ public class UserSingleton {
         return financeStocktakeToken;
     }
 
-    public void setFinanceStocktakeToken(String token) {
-        financeStocktakeToken = token;
+    public int beginFinanceStocktakeLogin() {
+        clearFinanceStocktakeLogin();
+        financeStocktakePending = true;
+        return financeLoginGeneration;
+    }
+
+    public void finishFinanceStocktakeLogin(int generation, int hrId, String token, String error) {
+        // 退出、换账号或换站点后，迟到的旧回执不能给新的登录会话恢复权限。
+        if (generation != financeLoginGeneration || hrId != HRID) {
+            return;
+        }
+        financeStocktakePending = false;
+        financeStocktakeToken = token == null ? "" : token;
+        financeStocktakeError = error == null ? "" : error;
+    }
+
+    public void clearFinanceStocktakeLogin() {
+        financeLoginGeneration++;
+        financeStocktakePending = false;
+        financeStocktakeToken = "";
+        financeStocktakeError = "";
+    }
+
+    public boolean isFinanceStocktakePending() {
+        return financeStocktakePending;
+    }
+
+    public String getFinanceStocktakeError() {
+        return financeStocktakeError;
     }
 
     public HashMap<Integer, String> getDepartmentMap() {

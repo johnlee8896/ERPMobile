@@ -6274,12 +6274,27 @@ public class WebServiceUtil {
             HttpTransportSE transport = new HttpTransportSE(endpoint, 12000);
             transport.debug = false;
             transport.call(SOAP_ACTION + method, envelope);
+            if (envelope.bodyIn instanceof SoapFault) {
+                failure.setErrorInfo("财务 SOAP 接口未就绪，请核对手机所连站点是否已发布新版接口。");
+                return failure;
+            }
             WsResult wrapper = parseWebAnswer(envelope);
             if (wrapper.getResult()) {
                 return protection.open(wrapper.getInfo());
             }
-            // HTTP外层不是已认证业务回执，只显示固定部署或连接提示，不采信外层任意文本。
-            failure.setErrorInfo("财务安全 SOAP 未返回有效回执，请核对发布、站点证书配置及手机时间。");
+            // 外层不是认证业务回执；只映射约定的诊断码，不采信任意外层文本。
+            String code = wrapper.getErrorInfo();
+            if ("FIN_SOAP_CERT".equals(code)) {
+                failure.setErrorInfo("财务 SOAP 服务器未配置可用证书或 IIS 无权读取私钥");
+            } else if ("FIN_SOAP_NONCE_STORE".equals(code)) {
+                failure.setErrorInfo("财务 SOAP 防重放表未部署，或服务账号没有访问权限");
+            } else if ("FIN_SOAP_CLOCK".equals(code)) {
+                failure.setErrorInfo("手机时间与服务器不一致，请打开自动日期和时间");
+            } else if ("FIN_SOAP_REPEAT".equals(code)) {
+                failure.setErrorInfo("财务 SOAP 请求已处理，请重新发起");
+            } else {
+                failure.setErrorInfo("财务安全 SOAP 未返回有效回执，请核对手机所连站点和证书配置");
+            }
         } catch (Exception e) {
             failure.setErrorInfo("财务安全 SOAP 连接或回执验证失败，请检查网络后重试。");
         }

@@ -51,6 +51,7 @@ public class StocktakeFinanceActivity extends BaseActivity {
     }
 
     private final Runnable scannerIdle = this::consumeScannerInput;
+    private final Runnable financeLoginRefresh = this::updateFinanceLoginState;
     private final ArrayList<EditText> quantities = new ArrayList<>();
     private int accountType;
     private int loginHrId;
@@ -66,7 +67,6 @@ public class StocktakeFinanceActivity extends BaseActivity {
     private LinearLayout inputs;
     private Button scanButton;
     private Button saveButton;
-    private Button loginButton;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -87,8 +87,6 @@ public class StocktakeFinanceActivity extends BaseActivity {
         page.addView(title);
         status = text("", 16);
         page.addView(status);
-        loginButton = button("验证财务账号", this::showLogin);
-        page.addView(loginButton);
         scanner = new EditText(this);
         scanner.setSingleLine(true);
         if (Build.VERSION.SDK_INT >= 21) {
@@ -128,12 +126,7 @@ public class StocktakeFinanceActivity extends BaseActivity {
         saveButton = button("提交抽盘", this::saveAudit);
         page.addView(saveButton);
         setContentView(page);
-        updateControls();
-        if (token.isEmpty()) {
-            showLogin();
-        } else {
-            status.setText("扫描任务码");
-        }
+        updateFinanceLoginState();
     }
 
     private TextView text(String value, int size) {
@@ -152,29 +145,30 @@ public class StocktakeFinanceActivity extends BaseActivity {
         return button;
     }
 
-    private void showLogin() {
-        if (busy) {
+    private void updateFinanceLoginState() {
+        UserSingleton user = UserSingleton.get();
+        if (isFinishing() || user.getHRID() != loginHrId || !user.hasLogin()) {
+            finish();
             return;
         }
-        EditText password = new EditText(this);
-        password.setSingleLine(true);
-        password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        password.setHint("EOS 登录密码");
-        new AlertDialog.Builder(this).setTitle("验证财务账号").setView(password)
-                .setPositiveButton("验证", (dialog, which) -> {
-                    String secret = password.getText().toString();
-                    password.getText().clear();
-                    if (!secret.isEmpty()) {
-                        new Request("LoginSession", UserSingleton.get().getHRName()).execute(secret);
-                    }
-                }).setNegativeButton("取消", null).show();
+        token = user.getFinanceStocktakeToken();
+        status.removeCallbacks(financeLoginRefresh);
+        if (!token.isEmpty()) {
+            status.setText("扫描任务码");
+        } else if (user.isFinanceStocktakePending()) {
+            status.setText("正在连接财务 SOAP…");
+            status.postDelayed(financeLoginRefresh, 300L);
+        } else {
+            String error = user.getFinanceStocktakeError();
+            status.setText(error.isEmpty() ? "本次登录没有财务抽盘会话，请回登录页重新登录。"
+                    : error + "。请回登录页重新登录后再试。");
+        }
+        updateControls();
     }
 
     private void updateControls() {
         boolean ready = !token.isEmpty() && !busy;
         boolean open = task != null;
-        loginButton.setVisibility(token.isEmpty() ? View.VISIBLE : View.GONE);
-        loginButton.setEnabled(!busy);
         scanner.setVisibility(ready && !open ? View.VISIBLE : View.GONE);
         scanButton.setVisibility(ready && !open ? View.VISIBLE : View.GONE);
         saveButton.setVisibility(open ? View.VISIBLE : View.GONE);
@@ -300,17 +294,11 @@ public class StocktakeFinanceActivity extends BaseActivity {
         @Override
         protected void onPreExecute() {
             busy = true;
-            if ("LoginSession".equals(action)) {
-                status.setText("正在验证财务账号…");
-            }
             updateControls();
         }
 
         @Override
         protected WsResult doInBackground(String... value) {
-            if ("LoginSession".equals(action)) {
-                return WebServiceUtil.openFinanceStocktakeSession(getApplicationContext(), context, value[0]);
-            }
             return WebServiceUtil.callFinanceStocktake(getApplicationContext(), action, token, value[0]);
         }
 
@@ -330,8 +318,8 @@ public class StocktakeFinanceActivity extends BaseActivity {
                     status.setText(error);
                     if (error != null && error.contains("登录已失效")) {
                         token = "";
-                        UserSingleton.get().setFinanceStocktakeToken("");
-                        showLogin();
+                        UserSingleton.get().clearFinanceStocktakeLogin();
+                        status.setText("财务抽盘会话已失效，请回登录页重新登录。");
                     } else if ("SaveAudit".equals(action) && error != null
                             && (error.contains("请重新扫") || error.contains("初盘未完成"))) {
                         clearTask();
@@ -339,15 +327,7 @@ public class StocktakeFinanceActivity extends BaseActivity {
                     return;
                 }
                 JSONObject data = new JSONObject(result.getInfo());
-                if ("LoginSession".equals(action)) {
-                    if (result.getID() == null || result.getID().longValue() != loginHrId) {
-                        status.setText("财务账号与手机当前登录人员不一致");
-                        return;
-                    }
-                    token = data.getString("SessionToken");
-                    UserSingleton.get().setFinanceStocktakeToken(token);
-                    status.setText(task == null ? "扫描任务码" : "已验证，可重试本次提交");
-                } else if ("ReadTask".equals(action)) {
+                if ("ReadTask".equals(action)) {
                     displayTask(data.getJSONArray("Task").getJSONObject(0), data.getJSONArray("Lines"));
                     taskBarcode = context;
                 } else {
@@ -363,6 +343,17 @@ public class StocktakeFinanceActivity extends BaseActivity {
                 updateControls();
             }
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (status != null) {
+            status.removeCallbacks(financeLoginRefresh);
+        }
+        if (scanner != null) {
+            scanner.removeCallbacks(scannerIdle);
+        }
+        super.onDestroy();
     }
 
     @Override
