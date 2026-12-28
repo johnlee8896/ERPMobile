@@ -910,6 +910,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
             case 2: return "成品账";
             case 13: return "线边仓账";
             case 14: return injectionStocktake ? "在制品/半成品账" : "车间仓账";
+            case 16: return "组件账";
             default: return "未知账类";
         }
     }
@@ -2195,11 +2196,14 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                         || label.optLong("CountSession_ID") <= 0) {
                     return "任务码未能匹配当前车间及盘点账类";
                 }
-                if (injectionStocktake) {
+                // 服务端按真实表确认16/13后，零件或线边入口可接组件任务，不改成其他账类。
+                boolean componentLineSide = resolvedAccount == 16 && label.optInt("WorkshopBoardType") == 13
+                        && (acType == 1 || acType == 13 || acType == 16);
+                if (injectionStocktake && !componentLineSide) {
                     if (resolvedAccount != 2 && resolvedAccount != 13 && resolvedAccount != 14) {
                         return "注塑盘点只接受成品、线边仓和在制品盘点表";
                     }
-                } else if (resolvedAccount != acType) {
+                } else if (!componentLineSide && resolvedAccount != acType) {
                     return "任务码与当前盘点账类不一致";
                 }
                 currentUnit = normalTaskUnit(resolvedTask);
@@ -2213,6 +2217,9 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                 query.put("Ac_Type", resolvedAccount);
                 query.put("View", "Dashboard");
                 query.put("CountSession_ID", label.optLong("CountSession_ID"));
+                if (componentLineSide) {
+                    query.put("CI_ID", label.optLong("LabelCI_ID"));
+                }
                 WsResult dashboard = WebServiceUtil.op_CheckInventory_JobQueryV3_New(query.toString());
                 if (dashboard == null || !dashboard.getResult()) {
                     return dashboard == null ? "未取得盘点作业信息，请重试" : dashboard.getErrorInfo();
@@ -2277,7 +2284,7 @@ public class StockCheckPartInvCommonNewActivity extends BaseActivity {
                     .setPositiveButton("确定", (d, which) -> {
                         // 例如先确认表101的1号，之后表101的2号可扫，表102的1号必须拒绝。
                         warehouseId = label.optInt("Warehouse_ID");
-                        if (injectionStocktake) {
+                        if (injectionStocktake || (label.optInt("Ac_Type") == 16 && confirmedBoardType == 13)) {
                             acType = label.optInt("Ac_Type");
                         }
                         countSessionId = session.optLong("CountSession_ID");
