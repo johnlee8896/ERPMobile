@@ -7,6 +7,8 @@ final class ScanKeyBuffer {
     private final StringBuilder chars = new StringBuilder();
     private long firstAt;
     private long lastAt;
+    // 相邻字符的最大间隔，区分均匀的逐键延时和传输中途卡顿。
+    private long maxGapMs;
     private boolean overflow;
 
     void append(int codePoint, long now) {
@@ -19,6 +21,8 @@ final class ScanKeyBuffer {
         }
         if (!hasPending()) {
             firstAt = now;
+        } else {
+            maxGapMs = Math.max(maxGapMs, now - lastAt);
         }
         lastAt = now;
         if (chars.length() + Character.charCount(codePoint) > MAX_CHARS) {
@@ -35,9 +39,10 @@ final class ScanKeyBuffer {
 
     Scan finish(long now) {
         Scan result = null;
-        // 没有回车不会提交；超长或超时不能显示成一条成功的截断码。
+        // 由结束键提交；超长或超时不能显示成一条成功的截断码。
         if (hasPending() && !overflow && now - lastAt < MAX_GAP_MS) {
-            result = new Scan(chars.toString(), Math.max(0, lastAt - firstAt));
+            result = new Scan(chars.toString(), Math.max(0, lastAt - firstAt), maxGapMs,
+                    Math.max(0, now - lastAt));
         }
         clear();
         return result;
@@ -47,16 +52,21 @@ final class ScanKeyBuffer {
         chars.setLength(0);
         firstAt = 0;
         lastAt = 0;
+        maxGapMs = 0;
         overflow = false;
     }
 
     static final class Scan {
         final String text;
         final long durationMs;
+        final long maxGapMs;
+        final long terminatorGapMs;
 
-        Scan(String text, long durationMs) {
+        Scan(String text, long durationMs, long maxGapMs, long terminatorGapMs) {
             this.text = text;
             this.durationMs = durationMs;
+            this.maxGapMs = maxGapMs;
+            this.terminatorGapMs = terminatorGapMs;
         }
     }
 }

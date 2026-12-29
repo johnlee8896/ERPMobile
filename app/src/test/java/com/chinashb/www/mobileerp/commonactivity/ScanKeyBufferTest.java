@@ -16,7 +16,22 @@ public class ScanKeyBufferTest {
         ScanKeyBuffer.Scan scan = buffer.finish(1500);
         assertEquals(sample, scan.text);
         assertEquals(1200L, scan.durationMs);
+        assertEquals(150L, scan.maxGapMs);
+        assertEquals(200L, scan.terminatorGapMs);
         assertNull(buffer.finish(1510));
+    }
+
+    @Test
+    public void measuresSlowHidAndLowDispatchSeparately() {
+        ScanKeyBuffer buffer = new ScanKeyBuffer();
+        buffer.append('A', 100);
+        buffer.append('b', 110);
+        buffer.append('/', 460);
+        ScanKeyBuffer.Scan scan = buffer.finish(475);
+        assertEquals("Ab/", scan.text);
+        assertEquals(360L, scan.durationMs);
+        assertEquals(350L, scan.maxGapMs);
+        assertEquals(15L, scan.terminatorGapMs);
     }
 
     @Test
