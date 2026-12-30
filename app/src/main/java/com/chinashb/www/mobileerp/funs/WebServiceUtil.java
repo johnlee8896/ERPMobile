@@ -6315,6 +6315,23 @@ public class WebServiceUtil {
         }
     }
 
+    // 样件调拨只走现有 SOAP 连接，两个方法分别处理出库和待收单入库。
+    public static WsResult callSampleTransferSingle(boolean receipt, String action, String token, String queryJson) {
+        String method = receipt ? "op_Android_SampleTransfer_In_Single" : "op_Android_SampleTransfer_Out_Single";
+        ArrayList<PropertyInfo> properties = new ArrayList<>();
+        AddPropertyInfo(properties, "Action", action);
+        AddPropertyInfo(properties, "SessionToken", safeValue(token));
+        AddPropertyInfo(properties, "QueryJson", queryJson);
+        SoapSerializationEnvelope envelope = invokeSupplierWS(properties, method);
+        if (envelope != null && envelope.bodyIn instanceof SoapObject) {
+            return parseWebAnswer(envelope);
+        }
+        WsResult failure = new WsResult();
+        failure.setResult(false);
+        failure.setErrorInfo("样件调拨服务无有效回执，请确认单据状态后再操作。");
+        return failure;
+    }
+
     private static WsResult callProtectedStocktake(String method, String feature, String action,
                                                    String token, String queryJson) {
         SoapObject body = new SoapObject(NAMESPACE, method);

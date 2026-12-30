@@ -73,6 +73,8 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
     private Button scanIstButton;//扫描库位查看物料
     private Button findMoveRecordButton;//查询移库记录
     private Button partAllocateSameCompanyButton;//同公司零件调拨
+    private Button sampleTransferOutButton;
+    private Button sampleTransferInButton;
     private Button getPictureButton;//获取图片，从服务器，为打印作准备
     private Button pickGoodsButton;//拣货任务，为供货准备
     private Button freezeRecordButton;//拣货任务，为供货准备
@@ -126,6 +128,8 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
         findMoveRecordButton = findViewById(R.id.btn_find_move_area);
         getPictureButton = findViewById(R.id.btn_get_image_from_server);
         partAllocateSameCompanyButton = findViewById(R.id.btn_part_allocate_inner_company);
+        sampleTransferOutButton = findViewById(R.id.btn_sample_transfer_out);
+        sampleTransferInButton = findViewById(R.id.btn_sample_transfer_in);
         pickGoodsButton = findViewById(R.id.btn_pick_goods_task);
         freezeRecordButton = findViewById(R.id.btn_get_freeze_record);
         getSendInfoButton = findViewById(R.id.btn_get_diii_by_code);
@@ -222,6 +226,8 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
         scanIstButton.setOnClickListener(this);
         findMoveRecordButton.setOnClickListener(this);
         partAllocateSameCompanyButton.setOnClickListener(this);
+        sampleTransferOutButton.setOnClickListener(this);
+        sampleTransferInButton.setOnClickListener(this);
         getPictureButton.setOnClickListener(this);
         pickGoodsButton.setOnClickListener(this);
         freezeRecordButton.setOnClickListener(this);
@@ -323,6 +329,10 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
             startActivity(intent);
         } else if (view == findMoveRecordButton) {
             Intent intent = new Intent(StockPartMainActivity.this, PartMoveRecordActivity.class);
+            startActivity(intent);
+        } else if (view == sampleTransferOutButton || view == sampleTransferInButton) {
+            Intent intent = new Intent(this, SampleTransferSingleActivity.class);
+            intent.putExtra(SampleTransferSingleActivity.EXTRA_RECEIPT, view == sampleTransferInButton);
             startActivity(intent);
         } else if (view == partAllocateSameCompanyButton) {
             Intent intent = new Intent(StockPartMainActivity.this, PartAllocateTransferInnerCompanyActivity.class);
@@ -521,6 +531,16 @@ public class StockPartMainActivity extends BaseActivity implements View.OnClickL
         applyPartFeature(scanIstButton, WarehouseMenuRegistry.MENU_PART_SCAN_IST);
         applyPartFeature(findMoveRecordButton, WarehouseMenuRegistry.MENU_PART_MOVE_RECORD);
         applyPartFeature(partAllocateSameCompanyButton, WarehouseMenuRegistry.MENU_PART_ALLOCATE_INNER_COMPANY);
+        // 接收方可以是普通车间；只有样件车间显示发出入口，服务器还会复核。
+        applyPartFeature(sampleTransferInButton, WarehouseMenuRegistry.MENU_PART_ALLOCATE_INNER_COMPANY);
+        String currentBuName = UserSingleton.get().getUserInfo().getBu_Name();
+        boolean sampleBu = currentBuName != null
+                && (currentBuName.contains("样件") || currentBuName.contains("样品"));
+        if (sampleBu) {
+            applyPartFeature(sampleTransferOutButton, WarehouseMenuRegistry.MENU_PART_ALLOCATE_INNER_COMPANY);
+        } else {
+            sampleTransferOutButton.setVisibility(View.INVISIBLE);
+        }
         applyPartFeature(getPictureButton, WarehouseMenuRegistry.MENU_PART_GET_PICTURE);
         applyPartFeature(pickGoodsButton, WarehouseMenuRegistry.MENU_PART_PICK_GOODS);
         applyPartFeature(freezeRecordButton, WarehouseMenuRegistry.MENU_PART_FREEZE_RECORD);

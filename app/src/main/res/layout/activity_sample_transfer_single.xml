@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+        <TextView
+            android:id="@+id/sample_transfer_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/black"
+            android:textSize="20sp" />
+        <Button
+            android:id="@+id/sample_transfer_choose_bu"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="选择接收车间" />
+        <EditText
+            android:id="@+id/sample_transfer_reference"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="包装标签"
+            android:imeOptions="actionSearch"
+            android:inputType="textVisiblePassword"
+            android:selectAllOnFocus="true"
+            android:singleLine="true" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <Button
+                android:id="@+id/sample_transfer_scan_reference"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:text="扫码" />
+            <Button
+                android:id="@+id/sample_transfer_query"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:text="查询" />
+        </LinearLayout>
+        <TextView
+            android:id="@+id/sample_transfer_details"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="12dp"
+            android:paddingBottom="12dp"
+            android:textIsSelectable="true" />
+        <EditText
+            android:id="@+id/sample_transfer_location"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="接收库位码"
+            android:inputType="textVisiblePassword"
+            android:selectAllOnFocus="true"
+            android:singleLine="true" />
+        <Button
+            android:id="@+id/sample_transfer_scan_location"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="扫描接收库位" />
+        <Button
+            android:id="@+id/sample_transfer_commit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:enabled="false" />
+    </LinearLayout>
+</ScrollView>

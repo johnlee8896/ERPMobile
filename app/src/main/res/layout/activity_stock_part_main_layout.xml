@@ -695,6 +695,44 @@
 
                 <TableRow
                     android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingLeft="5dp"
+                    android:paddingTop="5dp"
+                    android:paddingBottom="5dp">
+
+                    <ImageView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center_vertical"
+                        app:srcCompat="@mipmap/xenogenesis_2" />
+
+                    <Button
+                        android:id="@+id/btn_sample_transfer_out"
+                        android:layout_width="100dp"
+                        android:layout_height="60dp"
+                        android:background="@drawable/squarebutton"
+                        android:text="样件调拨出"
+                        android:textColor="#ffffff"
+                        android:textSize="15sp" />
+
+                    <ImageView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center_vertical"
+                        app:srcCompat="@mipmap/xenogenesis_2" />
+
+                    <Button
+                        android:id="@+id/btn_sample_transfer_in"
+                        android:layout_width="100dp"
+                        android:layout_height="60dp"
+                        android:background="@drawable/squarebutton"
+                        android:text="样件调拨入"
+                        android:textColor="#ffffff"
+                        android:textSize="15sp" />
+                </TableRow>
+
+                <TableRow
+                    android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:paddingLeft="5dp"
                     android:paddingTop="5dp"
