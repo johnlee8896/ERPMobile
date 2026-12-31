@@ -52,6 +52,12 @@
             android:paddingTop="12dp"
             android:paddingBottom="12dp"
             android:textIsSelectable="true" />
+        <Button
+            android:id="@+id/sample_transfer_retry_kis"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="重试金蝶回传"
+            android:visibility="gone" />
         <EditText
             android:id="@+id/sample_transfer_location"
             android:layout_width="match_parent"

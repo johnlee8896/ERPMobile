@@ -24,6 +24,7 @@ import com.chinashb.www.mobileerp.utils.ToastUtil;
 import com.google.zxing.integration.android.IntentIntegrator;
 import com.google.zxing.integration.android.IntentResult;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -47,6 +48,10 @@ public class SampleTransferSingleActivity extends BaseActivity {
     private Button scanLocationButton;
     private Button query;
     private Button commit;
+    private Button retryKis;
+    // 只保存本次已过账单中可以安全重试的回传任务。
+    private final java.util.ArrayList<Long> retryWorkIds = new java.util.ArrayList<>();
+    private String postedSummary;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -63,6 +68,8 @@ public class SampleTransferSingleActivity extends BaseActivity {
         scanLocationButton = findViewById(R.id.sample_transfer_scan_location);
         query = findViewById(R.id.sample_transfer_query);
         commit = findViewById(R.id.sample_transfer_commit);
+        retryKis = findViewById(R.id.sample_transfer_retry_kis);
+        retryKis.setOnClickListener(view -> retryKis());
         commit.setText(receipt ? "确认入库" : "确认出库");
         if (receipt) {
             reference.setHint("待入库出库单号");
@@ -138,6 +145,9 @@ public class SampleTransferSingleActivity extends BaseActivity {
         requestId = null;
         outSid = 0;
         canCommit = false;
+        retryWorkIds.clear();
+        postedSummary = "";
+        retryKis.setVisibility(View.GONE);
         details.setText("");
         commit.setEnabled(false);
     }
@@ -151,6 +161,101 @@ public class SampleTransferSingleActivity extends BaseActivity {
         scanLocationButton.setEnabled(!value);
         query.setEnabled(!value);
         commit.setEnabled(!value && canCommit && checkedCode != null);
+        retryKis.setEnabled(!value);
+    }
+
+    // 兼容老服务的纯文本回执。正式回执只展示EOS单号和金蝶状态，不把JSON直接显示给仓管。
+    private void showPosted(String info) {
+        try {
+            JSONObject answer = new JSONObject(info);
+            postedSummary = answer.optString("Summary");
+            JSONArray tasks = answer.optJSONArray("KisTasks");
+            boolean needsReview = false;
+            if (tasks != null) {
+                for (int index = 0; index < tasks.length(); index++) {
+                    JSONObject task = tasks.getJSONObject(index);
+                    int state = task.optInt("WorkState");
+                    long id = task.optLong("WorkID");
+                    if (id > 0 && (state == 1 || state == 4)) {
+                        retryWorkIds.add(id);
+                    } else if (state == 2 || state == 5) {
+                        needsReview = true;
+                    }
+                }
+            }
+            showKisStatus(needsReview);
+        } catch (JSONException e) {
+            details.setText(info);
+        }
+    }
+
+    private void showKisStatus(boolean needsReview) {
+        String status = postedSummary;
+        if (needsReview) {
+            status += "\n部分金蝶回传结果待核对，请勿重做出入库。";
+        }
+        if (!retryWorkIds.isEmpty()) {
+            status += "\n待回传：" + retryWorkIds.size() + " 项";
+        }
+        details.setText(status);
+        retryKis.setVisibility(retryWorkIds.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
+    // 例如EOS已经扣了一个小箱，金蝶失败时只补发送对应任务，绝不再调用Commit。
+    private void retryKis() {
+        if (busy || retryWorkIds.isEmpty()) {
+            return;
+        }
+        final String token = UserSingleton.get().getHangzhouStocktakeToken();
+        if (token == null || token.isEmpty()) {
+            ToastUtil.showToastLong("登录状态已失效，请重新登录 EOS。");
+            return;
+        }
+        final int buId = UserSingleton.get().getUserInfo().getBu_ID();
+        final long workId = retryWorkIds.get(0);
+        setBusy(true);
+        new AsyncTask<Void, Void, WsResult>() {
+            @Override
+            protected WsResult doInBackground(Void... ignored) {
+                JSONObject params = new JSONObject();
+                try {
+                    params.put("BuID", buId);
+                    params.put("WorkID", workId);
+                } catch (JSONException e) {
+                    return null;
+                }
+                return WebServiceUtil.callSampleTransferSingle(receipt, "RetryKis", token, params.toString());
+            }
+
+            @Override
+            protected void onPostExecute(WsResult result) {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                setBusy(false);
+                if (result == null) {
+                    ToastUtil.showToastLong("未收到金蝶回执，请勿重做出入库。");
+                    return;
+                }
+                try {
+                    JSONObject answer = new JSONObject(result.getInfo());
+                    String state = answer.optString("KisState");
+                    if ("Succeeded".equals(state)) {
+                        retryWorkIds.remove(Long.valueOf(workId));
+                        postedSummary += "\n已回传金蝶：" + answer.optString("KisBillNo");
+                        showKisStatus(false);
+                    } else if ("Unknown".equals(state) || "Sending".equals(state)) {
+                        retryWorkIds.remove(Long.valueOf(workId));
+                        postedSummary += "\n有金蝶回传结果待核对，请勿重做出入库。";
+                        showKisStatus(false);
+                    } else {
+                        ToastUtil.showToastLong(result.getResult() ? "金蝶任务仍待发送。" : result.getErrorInfo());
+                    }
+                } catch (JSONException e) {
+                    ToastUtil.showToastLong(result.getErrorInfo());
+                }
+            }
+        }.execute();
     }
 
     private void runSoap(boolean save) {
@@ -211,7 +316,7 @@ public class SampleTransferSingleActivity extends BaseActivity {
                     clearPreview();
                     reference.setText("");
                     location.setText("");
-                    details.setText(result.getInfo());
+                    showPosted(result.getInfo());
                     reference.requestFocus();
                     return;
                 }
